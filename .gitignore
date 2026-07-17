@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+qa/
+docs/images/
+skins/
+说明.md
+logo.png
+*.log
+.DS_Store

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: yuexin-theme:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>月薪喵 Codex 皮肤管家</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <img src="../assets/monthly-cat-icon.png" alt="" class="brand-icon" />
+          <div class="brand-copy">
+            <strong>月薪喵</strong>
+            <span>Codex 皮肤管家</span>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="主导航">
+          <button class="nav-item active" type="button" data-view="home">
+            <i data-lucide="house"></i><span>总览</span>
+          </button>
+          <button class="nav-item" type="button" data-view="themes">
+            <i data-lucide="palette"></i><span>主题库</span>
+          </button>
+          <button class="nav-item" type="button" data-view="create">
+            <i data-lucide="image-plus"></i><span>制作主题</span>
+          </button>
+          <button class="nav-item" type="button" data-view="settings">
+            <i data-lucide="settings-2"></i><span>设置</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-status">
+          <span id="sidebarDot" class="status-dot"></span>
+          <div>
+            <strong id="sidebarState">正在检测</strong>
+            <span id="sidebarTheme">月薪喵</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="workspace-header">
+          <div>
+            <h1 id="pageTitle">总览</h1>
+            <p id="pageSubtitle">Codex 与主题运行状态</p>
+          </div>
+          <div class="header-actions">
+            <span id="connectionBadge" class="connection-badge">检测中</span>
+            <button id="btnRefresh" class="icon-button" type="button" title="刷新状态" aria-label="刷新状态">
+              <i data-lucide="refresh-cw"></i>
+            </button>
+          </div>
+        </header>
+
+        <section class="page active" data-page="home">
+          <div class="status-strip" aria-label="运行状态">
+            <div class="status-cell">
+              <span>Codex</span>
+              <strong id="codexStatus">检测中</strong>
+              <small id="codexVersion">--</small>
+            </div>
+            <div class="status-cell">
+              <span>皮肤守护</span>
+              <strong id="skinStatus">检测中</strong>
+              <small id="skinPort">端口 --</small>
+            </div>
+            <div class="status-cell">
+              <span>当前主题</span>
+              <strong id="activeThemeName">月薪喵</strong>
+              <small id="activeAppearance">自动外观</small>
+            </div>
+          </div>
+
+          <div class="home-grid">
+            <section class="preview-panel" aria-labelledby="previewTitle">
+              <div class="preview-media">
+                <img id="activePreview" src="" alt="当前主题预览" />
+                <div class="preview-caption">
+                  <span id="previewEyebrow">YUEXIN MIAO</span>
+                  <h2 id="previewTitle">月薪喵</h2>
+                  <p id="previewTagline">今天也要可爱地完成任务。</p>
+                </div>
+              </div>
+              <div class="command-bar">
+                <button id="btnApply" class="button primary" type="button">
+                  <i data-lucide="play"></i><span>启动并应用</span>
+                </button>
+                <button id="btnPause" class="button" type="button">
+                  <i data-lucide="pause"></i><span>暂停皮肤</span>
+                </button>
+                <button id="btnVerify" class="icon-button" type="button" title="验证当前皮肤" aria-label="验证当前皮肤">
+                  <i data-lucide="shield-check"></i>
+                </button>
+                <button id="btnRestore" class="icon-button danger" type="button" title="恢复官方外观" aria-label="恢复官方外观">
+                  <i data-lucide="rotate-ccw"></i>
+                </button>
+              </div>
+            </section>
+
+            <section class="activity-panel" aria-labelledby="activityTitle">
+              <div class="section-heading">
+                <div>
+                  <h2 id="activityTitle">运行检查</h2>
+                  <p>本机环境</p>
+                </div>
+                <i data-lucide="activity"></i>
+              </div>
+              <dl class="check-list">
+                <div><dt>官方 Codex</dt><dd id="checkCodex">检测中</dd></div>
+                <div><dt>可逆配置</dt><dd id="checkInstall">检测中</dd></div>
+                <div><dt>Node.js</dt><dd id="checkNode">检测中</dd></div>
+                <div><dt>调试会话</dt><dd id="checkSession">检测中</dd></div>
+              </dl>
+              <button id="btnOpenLogs" class="text-command" type="button">
+                <i data-lucide="folder-open"></i><span>打开运行记录</span>
+              </button>
+            </section>
+          </div>
+        </section>
+
+        <section class="page" data-page="themes">
+          <div class="page-toolbar">
+            <div>
+              <strong id="themeCount">0 个主题</strong>
+              <span>本机主题库</span>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btnOpenThemes" class="icon-button" type="button" title="打开主题目录" aria-label="打开主题目录">
+                <i data-lucide="folder-open"></i>
+              </button>
+              <button id="btnImport" class="button" type="button">
+                <i data-lucide="package-open"></i><span>导入</span>
+              </button>
+              <button class="button primary" type="button" data-view-jump="create">
+                <i data-lucide="plus"></i><span>新主题</span>
+              </button>
+            </div>
+          </div>
+          <div id="themeGrid" class="theme-grid"></div>
+        </section>
+
+        <section class="page" data-page="create">
+          <form id="themeForm" class="theme-form">
+            <div class="form-intro">
+              <h2>制作主题</h2>
+              <p id="selectedImageName">尚未选择背景图</p>
+              <button id="btnChooseImage" class="button" type="button">
+                <i data-lucide="image"></i><span>选择图片</span>
+              </button>
+            </div>
+
+            <div class="form-fields">
+              <label class="field wide">
+                <span>主题名称</span>
+                <input id="themeName" name="name" maxlength="80" value="我的月薪喵" required />
+              </label>
+              <label class="field wide">
+                <span>欢迎语</span>
+                <input id="themeTagline" name="tagline" maxlength="120" value="今天也要可爱地完成任务。" />
+              </label>
+              <fieldset class="field wide segmented-field">
+                <legend>外观模式</legend>
+                <div class="segmented">
+                  <label><input type="radio" name="appearance" value="auto" checked /><span>自动</span></label>
+                  <label><input type="radio" name="appearance" value="light" /><span>浅色</span></label>
+                  <label><input type="radio" name="appearance" value="dark" /><span>深色</span></label>
+                </div>
+              </fieldset>
+              <label class="field color-field">
+                <span>强调色</span>
+                <input id="themeAccent" type="color" value="#7d9344" />
+              </label>
+              <label class="field range-field">
+                <span>水平焦点 <output id="focusXValue">72%</output></span>
+                <input id="focusX" type="range" min="0" max="100" value="72" />
+              </label>
+              <label class="field range-field">
+                <span>垂直焦点 <output id="focusYValue">46%</output></span>
+                <input id="focusY" type="range" min="0" max="100" value="46" />
+              </label>
+            </div>
+
+            <div class="form-footer">
+              <span id="themeFormState">图片、名称与外观参数</span>
+              <button class="button primary" type="submit">
+                <i data-lucide="wand-sparkles"></i><span>生成并应用</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="page" data-page="settings">
+          <div class="settings-list">
+            <div class="setting-row">
+              <div class="setting-icon"><i data-lucide="power"></i></div>
+              <div class="setting-copy"><strong>登录后驻留托盘</strong><span>自动启动管理器</span></div>
+              <label class="switch" aria-label="登录后驻留托盘">
+                <input id="autoStartToggle" type="checkbox" />
+                <span></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div class="setting-icon"><i data-lucide="folder-cog"></i></div>
+              <div class="setting-copy"><strong>运行数据</strong><span id="stateRootText">CodexDreamSkin</span></div>
+              <button class="icon-button" type="button" data-open-folder="state" title="打开运行数据" aria-label="打开运行数据">
+                <i data-lucide="external-link"></i>
+              </button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-icon"><i data-lucide="box"></i></div>
+              <div class="setting-copy"><strong>打包运行时</strong><span id="runtimeText">Dream Skin</span></div>
+              <button class="icon-button" type="button" data-open-folder="runtime" title="打开运行时" aria-label="打开运行时">
+                <i data-lucide="external-link"></i>
+              </button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-icon"><i data-lucide="github"></i></div>
+              <div class="setting-copy"><strong>参考项目</strong><span>ZhjGo/codex-skin-manager · MIT</span></div>
+              <button id="btnOpenSource" class="icon-button" type="button" title="打开参考仓库" aria-label="打开参考仓库">
+                <i data-lucide="external-link"></i>
+              </button>
+            </div>
+          </div>
+          <div class="version-line">
+            <span id="versionText">版本 1.0.0</span>
+            <span id="buildText">Windows x64</span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="busyOverlay" class="busy-overlay" hidden aria-live="polite">
+      <div class="spinner"></div>
+      <strong id="busyText">处理中</strong>
+    </div>
+    <dialog id="renameDialog" class="rename-dialog" aria-labelledby="renameDialogTitle" aria-describedby="renameDialogHint">
+      <form id="renameForm" class="rename-dialog-card" novalidate>
+        <div class="rename-dialog-head">
+          <div>
+            <span>主题库</span>
+            <h2 id="renameDialogTitle">重命名主题</h2>
+          </div>
+          <i data-lucide="pencil-line"></i>
+        </div>
+        <div class="rename-dialog-body">
+          <label class="field rename-field" for="renameThemeName">
+            <span>主题名称</span>
+            <input id="renameThemeName" type="text" maxlength="80" autocomplete="off" required />
+          </label>
+          <p id="renameDialogHint" class="rename-dialog-hint">名称会同步到当前主题和下次导出的主题包。</p>
+          <p id="renameDialogError" class="rename-dialog-error" hidden role="alert"></p>
+        </div>
+        <div class="rename-dialog-actions">
+          <button id="btnRenameCancel" class="button" type="button">取消</button>
+          <button id="btnRenameSave" class="button primary" type="submit">
+            <i data-lucide="check"></i><span>保存名称</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+    <script src="../node_modules/lucide/dist/umd/lucide.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

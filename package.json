@@ -1,0 +1,12 @@
+{
+  "name": "codex-skin-manager",
+  "version": "1.0.5",
+  "description": "月薪喵专属 Codex 皮肤管理器",
+  "main": "electron/main.js",
+  "author": "Personal build based on ZhjGo/codex-skin-manager",
+  "license": "MIT",
+  "dependencies": {
+    "adm-zip": "^0.6.0",
+    "lucide": "^0.468.0"
+  }
+}
