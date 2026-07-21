@@ -7,11 +7,24 @@ import { readImageMetadata } from "./image-metadata.mjs";
 const scriptPath = fileURLToPath(import.meta.url);
 const here = path.dirname(scriptPath);
 const root = path.resolve(here, "..");
-const SKIN_VERSION = "1.2.0";
+const SKIN_VERSION = "1.3.4";
 const MAX_ART_BYTES = 16 * 1024 * 1024;
 const STRONG_THEME_AUDIT_MS = 30000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 const BROWSER_ID_PATTERN = /^[A-Za-z0-9._-]{1,200}$/;
+const PALETTE_KEYS = [
+  "background",
+  "panel",
+  "panelAlt",
+  "accent",
+  "accentAlt",
+  "secondary",
+  "highlight",
+  "text",
+  "muted",
+  "line",
+];
+const CSS_COLOR_PATTERN = /^(?:#[\da-f]{3,8}|(?:rgb|hsl|oklch|oklab)\([^;{}]{1,96}\))$/i;
 
 class CdpIdentityMismatchError extends Error {}
 
@@ -279,6 +292,8 @@ const THEME_CHOICES = {
   appearance: new Set(["auto", "light", "dark"]),
   safeArea: new Set(["auto", "left", "right", "center", "none"]),
   taskMode: new Set(["auto", "ambient", "banner", "off"]),
+  homeLayout: new Set(["classic", "poster"]),
+  homeCardStyle: new Set(["soft", "glass", "solid"]),
 };
 
 function normalizedUnit(value, name) {
@@ -331,25 +346,43 @@ async function loadTheme(themeDir) {
   const art = raw.art && typeof raw.art === "object" && !Array.isArray(raw.art) ? raw.art : {};
   const palette = raw.palette && typeof raw.palette === "object" && !Array.isArray(raw.palette)
     ? raw.palette : {};
+  const home = raw.home && typeof raw.home === "object" && !Array.isArray(raw.home)
+    ? raw.home : {};
   const theme = {
+    schemaVersion: Number.isInteger(raw.schemaVersion) ? raw.schemaVersion : 1,
     id: normalizedText(raw.id, "id", "custom", 80),
     name: normalizedText(raw.name, "name", "Codex Dream Skin", 120),
     image,
+    brandSubtitle: normalizedText(raw.brandSubtitle, "brandSubtitle", "", 80),
+    tagline: normalizedText(raw.tagline, "tagline", "", 120),
+    statusText: normalizedText(raw.statusText, "statusText", "", 80),
+    quote: normalizedText(raw.quote, "quote", "", 120),
     appearance: normalizedChoice(raw.appearance, "appearance", THEME_CHOICES.appearance, "auto"),
     art: {
       focusX: normalizedUnit(art.focusX, "art.focusX"),
       focusY: normalizedUnit(art.focusY, "art.focusY"),
       safeArea: normalizedChoice(art.safeArea, "art.safeArea", THEME_CHOICES.safeArea, "auto"),
       taskMode: normalizedChoice(art.taskMode, "art.taskMode", THEME_CHOICES.taskMode, "auto"),
+      intensity: normalizedUnit(art.intensity, "art.intensity"),
+    },
+    home: {
+      layout: normalizedChoice(home.layout, "home.layout", THEME_CHOICES.homeLayout, "classic"),
+      title: normalizedText(home.title, "home.title", "", 80),
+      eyebrow: normalizedText(home.eyebrow, "home.eyebrow", "", 80),
+      subtitle: normalizedText(home.subtitle, "home.subtitle", "", 120),
+      badge: normalizedText(home.badge, "home.badge", "", 80),
+      cardStyle: normalizedChoice(home.cardStyle, "home.cardStyle", THEME_CHOICES.homeCardStyle, "soft"),
     },
     palette: {},
   };
-  if (typeof palette.accent === "string" && palette.accent.trim()) {
-    const accent = palette.accent.trim();
-    if (!/^(?:#[\da-f]{3,8}|(?:rgb|hsl|oklch|oklab)\([^;{}]{1,96}\))$/i.test(accent)) {
-      throw new Error("palette.accent is not a supported CSS color");
+  for (const key of PALETTE_KEYS) {
+    if (typeof palette[key] === "string" && palette[key].trim()) {
+      const color = palette[key].trim();
+      if (!CSS_COLOR_PATTERN.test(color)) {
+        throw new Error(`palette.${key} is not a supported CSS color`);
+      }
+      theme.palette[key] = color;
     }
-    theme.palette.accent = accent;
   }
   const [themeStat, imageStat] = await Promise.all([fs.stat(themePath), fs.stat(realImagePath)]);
   if (!imageStat.isFile()) throw new Error("Theme image is not a file");
@@ -546,11 +579,15 @@ async function removeFromSession(session) {
     );
     for (const property of [
       '--dream-art', '--dream-art-position', '--dream-focus-x', '--dream-focus-y',
-      '--dream-accent', '--dream-accent-ink', '--dream-image-luma'
+      '--dream-accent', '--dream-accent-alt', '--dream-accent-ink', '--dream-image-luma',
+      '--dream-canvas', '--dream-surface', '--dream-surface-raised', '--dream-sidebar',
+      '--dream-text', '--dream-text-muted', '--dream-line', '--dream-highlight',
+      '--dream-ambient-opacity'
     ]) document.documentElement?.style.removeProperty(property);
     document.querySelectorAll('.dream-home').forEach((node) => node.classList.remove('dream-home'));
     document.querySelectorAll('.dream-task').forEach((node) => node.classList.remove('dream-task'));
     document.querySelectorAll('.dream-home-shell').forEach((node) => node.classList.remove('dream-home-shell'));
+    document.getElementById('codex-dream-skin-home-note')?.remove();
     document.getElementById('codex-dream-skin-style')?.remove();
     document.getElementById('codex-dream-skin-chrome')?.remove();
     delete window.__CODEX_DREAM_SKIN_STATE__;
@@ -565,6 +602,7 @@ async function verifyRemovedSession(session) {
     !document.querySelector('.dream-home') &&
     !document.querySelector('.dream-task') &&
     !document.querySelector('.dream-home-shell') &&
+    !document.getElementById('codex-dream-skin-home-note') &&
     !document.getElementById('codex-dream-skin-style') &&
     !document.getElementById('codex-dream-skin-chrome') &&
     !window.__CODEX_DREAM_SKIN_STATE__
@@ -578,12 +616,21 @@ async function verifySession(session) {
       const r = node.getBoundingClientRect();
       return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
     };
+    const skinState = window.__CODEX_DREAM_SKIN_STATE__;
     const home = document.querySelector('.dream-home');
     const suggestions = home?.querySelector('.group\\\\/home-suggestions') ?? null;
     const cards = suggestions ? [...suggestions.querySelectorAll('button')].map(box) : [];
+    const posterEnabled = skinState?.config?.home?.layout === 'poster';
+    const poster = {
+      enabled: posterEnabled,
+      copy: Boolean(document.getElementById('codex-dream-skin-home-poster')),
+      thumbnail: Boolean(document.getElementById('codex-dream-skin-home-poster-thumb')),
+      title: Boolean(document.querySelector('.dream-home-title-custom')),
+      subtitle: Boolean(document.querySelector('.dream-home-title-subtitle')),
+    };
     const result = {
       installed: document.documentElement.classList.contains('codex-dream-skin'),
-      version: window.__CODEX_DREAM_SKIN_STATE__?.version ?? null,
+      version: skinState?.version ?? null,
       expectedVersion: ${JSON.stringify(SKIN_VERSION)},
       stylePresent: Boolean(document.getElementById('codex-dream-skin-style')),
       chromePresent: Boolean(document.getElementById('codex-dream-skin-chrome')),
@@ -592,6 +639,7 @@ async function verifySession(session) {
       suggestionsPresent: Boolean(suggestions),
       hero: box(home?.firstElementChild?.firstElementChild?.firstElementChild),
       cards,
+      poster,
       composer: box(document.querySelector('.composer-surface-chrome')),
       sidebar: box(document.querySelector('aside.app-shell-left-panel')),
       viewport: { width: innerWidth, height: innerHeight },
@@ -604,7 +652,9 @@ async function verifySession(session) {
       result.stylePresent && result.chromePresent &&
       result.chromePointerEvents === 'none' && Boolean(result.composer) && Boolean(result.sidebar) &&
       (!result.homePresent || (Boolean(result.hero) &&
-        (!result.suggestionsPresent || (result.cards.length >= 2 && result.cards.length <= 4))));
+        (!result.suggestionsPresent || (result.cards.length >= 2 && result.cards.length <= 4))) &&
+      (!result.poster.enabled || (result.poster.copy && result.poster.thumbnail && result.poster.title &&
+        (!skinState?.config?.home?.subtitle || result.poster.subtitle))));
     return result;
   })()`);
 }
@@ -986,6 +1036,7 @@ if (path.resolve(process.argv[1] || "") === path.resolve(scriptPath)) {
       themeId: loaded.theme.id,
       appearance: loaded.theme.appearance,
       art: loaded.theme.art,
+      home: loaded.theme.home,
       artMetadata: loaded.theme.artMetadata ?? null,
     }));
   } else if (options.mode === "watch") await runWatch(options);

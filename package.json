@@ -1,12 +1,79 @@
 {
   "name": "codex-skin-manager",
-  "version": "1.0.5",
+  "version": "1.0.17",
   "description": "月薪喵专属 Codex 皮肤管理器",
   "main": "electron/main.js",
   "author": "Personal build based on ZhjGo/codex-skin-manager",
   "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "check": "node --check engine/manager.js && node --check src/app.js && node --check electron/main.js && node --check electron/image-palette.js && node --check electron/skin-guardian.js && node --check electron/login-item.js && node --check runtime/codex-dream-skin/assets/renderer-inject.js",
+    "test": "node --test tests/*.test.js",
+    "pack": "electron-builder --dir --win --x64",
+    "dist:win": "electron-builder --win nsis portable --x64"
+  },
+  "build": {
+    "appId": "cn.yuexinmiao.codexskinmanager",
+    "productName": "月薪喵 Codex 皮肤管家",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": true,
+    "files": [
+      "electron/**/*",
+      "engine/manager.js",
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "node_modules/adm-zip/**/*",
+      "node_modules/lucide/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "runtime",
+        "to": "runtime"
+      },
+      {
+        "from": "themes",
+        "to": "themes"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/monthly-cat-icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "${productName}-安装版-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-便携版-${version}-${arch}.${ext}"
+    }
+  },
   "dependencies": {
     "adm-zip": "^0.6.0",
     "lucide": "^0.468.0"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
   }
 }

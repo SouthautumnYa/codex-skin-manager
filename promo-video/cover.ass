@@ -1,0 +1,15 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Cover,Microsoft YaHei,96,&H00F9F4D8,&H000000FF,&H90202A1C,&H70000000,1,0,0,0,100,100,0,0,1,4,2,2,80,80,260,1
+Style: CoverSmall,Microsoft YaHei,46,&H00E7F0D0,&H000000FF,&H900B1113,&H50000000,0,0,0,0,100,100,0,0,1,2,1,2,80,80,130,1
+
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+Dialogue: 0,0:00:00.00,0:00:02.00,Cover,,0,0,0,,{\an8\pos(540,580)}Codex 换皮了？
+Dialogue: 0,0:00:00.00,0:00:02.00,CoverSmall,,0,0,0,,{\an8\pos(540,720)}一个开源工具，让界面直接变样

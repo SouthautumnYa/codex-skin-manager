@@ -1,19 +1,21 @@
 :root.codex-dream-skin {
   color-scheme: light;
   --dream-accent: oklch(0.66 0.15 18);
+  --dream-accent-alt: var(--dream-accent);
   --dream-accent-ink: oklch(0.98 0.006 20);
   --dream-art-position: 72% 45%;
   --dream-canvas: color-mix(in oklab, oklch(0.975 0.006 35) 96%, var(--dream-accent));
   --dream-surface: color-mix(in oklab, oklch(0.988 0.004 35) 97%, var(--dream-accent));
   --dream-surface-raised: color-mix(in oklab, oklch(0.995 0.003 35) 98%, var(--dream-accent));
   --dream-sidebar: color-mix(in oklab, oklch(0.965 0.006 35) 94%, var(--dream-accent));
+  --dream-highlight: var(--dream-surface);
   --dream-text: oklch(0.25 0.018 30);
   --dream-text-muted: oklch(0.48 0.018 30);
   --dream-line: color-mix(in oklab, oklch(0.75 0.012 30) 80%, var(--dream-accent));
   --dream-line-soft: color-mix(in oklab, transparent 76%, var(--dream-accent));
   --dream-accent-soft: color-mix(in oklab, var(--dream-accent) 14%, var(--dream-surface));
-  --dream-accent-hover: color-mix(in oklab, var(--dream-accent) 20%, var(--dream-surface));
-  --dream-hero-shade: color-mix(in oklab, var(--dream-surface) 93%, transparent);
+  --dream-accent-hover: color-mix(in oklab, var(--dream-accent-alt) 20%, var(--dream-surface));
+  --dream-hero-shade: color-mix(in oklab, var(--dream-surface) 92%, var(--dream-highlight));
   --dream-ambient-opacity: .18;
   --dream-shadow: 0 16px 42px color-mix(in oklab, var(--dream-accent) 9%, transparent);
   --dream-immersive-edge: color-mix(in oklab, var(--dream-surface) 46%, transparent);
@@ -34,13 +36,14 @@
   --dream-surface: color-mix(in oklab, oklch(0.19 0.012 245) 95%, var(--dream-accent));
   --dream-surface-raised: color-mix(in oklab, oklch(0.23 0.012 245) 95%, var(--dream-accent));
   --dream-sidebar: color-mix(in oklab, oklch(0.145 0.014 245) 94%, var(--dream-accent));
+  --dream-highlight: var(--dream-surface);
   --dream-text: oklch(0.93 0.008 245);
   --dream-text-muted: oklch(0.7 0.012 245);
   --dream-line: color-mix(in oklab, oklch(0.42 0.018 245) 76%, var(--dream-accent));
   --dream-line-soft: color-mix(in oklab, transparent 78%, var(--dream-accent));
   --dream-accent-soft: color-mix(in oklab, var(--dream-accent) 18%, var(--dream-surface));
-  --dream-accent-hover: color-mix(in oklab, var(--dream-accent) 27%, var(--dream-surface));
-  --dream-hero-shade: color-mix(in oklab, var(--dream-surface) 91%, transparent);
+  --dream-accent-hover: color-mix(in oklab, var(--dream-accent-alt) 27%, var(--dream-surface));
+  --dream-hero-shade: color-mix(in oklab, var(--dream-surface) 90%, var(--dream-highlight));
   --dream-ambient-opacity: .22;
   --dream-shadow: 0 18px 48px color-mix(in oklab, oklch(0.06 0.01 245) 72%, transparent);
   --dream-immersive-edge: color-mix(in oklab, var(--dream-surface) 43%, transparent);
@@ -110,6 +113,21 @@ html.codex-dream-skin main.main-surface > header.app-header-tint {
   background: color-mix(in oklab, var(--dream-surface) 94%, transparent) !important;
   border-color: var(--dream-line-soft) !important;
   backdrop-filter: blur(12px) saturate(1.05) !important;
+}
+
+/* The native Windows application menu is outside the usual surface header.
+   Give dark themes an explicit readable layer without changing its geometry. */
+html.codex-dream-skin.dream-theme-dark [class~="group/application-menu-top-bar"] {
+  color: var(--dream-text) !important;
+  background: color-mix(in oklab, var(--dream-sidebar) 90%, transparent) !important;
+  border-bottom: 1px solid var(--dream-line-soft) !important;
+  box-shadow: 0 1px 12px color-mix(in oklab, var(--dream-canvas) 72%, transparent) !important;
+  backdrop-filter: blur(14px) saturate(.94) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark [class~="group/application-menu-top-bar"] button,
+html.codex-dream-skin.dream-theme-dark [class~="group/application-menu-top-bar"] svg {
+  color: var(--dream-text) !important;
 }
 
 #codex-dream-skin-chrome {
@@ -274,11 +292,74 @@ html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:firs
   text-align: center !important;
 }
 
+/* Theme metadata is displayed in a separate, non-interactive decorative
+   layer. It never replaces Codex controls or intercepts clicks. */
+.dream-home-note {
+  position: absolute;
+  z-index: 2;
+  right: 32px;
+  bottom: 24px;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  max-width: min(34%, 340px);
+  color: var(--dream-text);
+  pointer-events: none;
+  text-align: right;
+  text-shadow: 0 1px 14px var(--dream-surface);
+}
+
+.dream-home-note-eyebrow {
+  color: var(--dream-text-muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+
+.dream-home-note-quote {
+  color: var(--dream-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.dream-home-note-status {
+  padding: 3px 7px;
+  border: 1px solid var(--dream-line-soft);
+  border-radius: 999px;
+  color: var(--dream-text-muted);
+  background: color-mix(in oklab, var(--dream-surface-raised) 74%, transparent);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: .08em;
+}
+
+html.codex-dream-skin.dream-safe-right .dream-home-note {
+  right: auto;
+  left: 32px;
+  justify-items: start;
+  text-align: left;
+}
+
+html.codex-dream-skin.dream-safe-center .dream-home-note {
+  right: auto;
+  left: 50%;
+  width: min(44%, 360px);
+  transform: translateX(-50%);
+  justify-items: center;
+  text-align: center;
+}
+
+html.codex-dream-skin.dream-safe-none .dream-home-note {
+  display: none;
+}
+
 .dream-home [data-testid="home-icon"] {
   display: none !important;
 }
 
-.dream-home [data-feature="game-source"] {
+.dream-home [data-feature="game-source"],
+.dream-home .dream-home-heading {
   display: flex !important;
   flex-direction: column !important;
   align-items: inherit !important;
@@ -294,7 +375,8 @@ html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:firs
   pointer-events: auto !important;
 }
 
-.dream-home [data-feature="game-source"] button {
+.dream-home [data-feature="game-source"] button,
+.dream-home .dream-home-heading button {
   margin: 0 4px;
   padding: 2px 7px;
   border: 1px solid var(--dream-line);
@@ -311,11 +393,11 @@ html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:firs
   margin-top: 16px !important;
 }
 
-.dream-home .group\/home-suggestions {
+.dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) {
   overflow: visible !important;
 }
 
-.dream-home .group\/home-suggestions button {
+.dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
   min-height: 112px !important;
   padding: 16px 14px !important;
   color: var(--dream-text) !important;
@@ -326,13 +408,21 @@ html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:firs
   transition: transform 180ms cubic-bezier(.22, 1, .36, 1), border-color 180ms cubic-bezier(.22, 1, .36, 1), background-color 180ms cubic-bezier(.22, 1, .36, 1) !important;
 }
 
-.dream-home .group\/home-suggestions button:hover {
+.dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button:hover {
   transform: translateY(-2px) !important;
   border-color: var(--dream-line) !important;
   background: var(--dream-accent-soft) !important;
 }
 
-.dream-home .group\/home-suggestions button > span:first-child > span:first-child {
+.dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button [class~="text-token-text-primary"] {
+  color: var(--dream-text) !important;
+}
+
+.dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button [class~="text-token-text-secondary"] {
+  color: var(--dream-text-muted) !important;
+}
+
+.dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button > span:first-child > span:first-child {
   width: 38px;
   height: 38px;
   display: grid !important;
@@ -343,10 +433,338 @@ html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:firs
   box-shadow: 0 0 0 6px var(--dream-accent-soft);
 }
 
-.dream-home .group\/home-suggestions button svg {
+.dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button svg {
   width: 20px !important;
   height: 20px !important;
   color: currentColor !important;
+}
+
+/* Poster home keeps Codex's real welcome headline, suggestion buttons and
+   composer. Only their composition changes, so every visible card remains a
+   native, clickable Codex action rather than a screenshot or fake control. */
+html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child {
+  flex-basis: clamp(510px, 51cqw, 620px) !important;
+  min-height: clamp(510px, 51cqw, 620px) !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child {
+  height: clamp(390px, 38cqw, 480px) !important;
+  min-height: clamp(390px, 38cqw, 480px) !important;
+  border-color: color-mix(in oklab, var(--dream-line) 78%, white) !important;
+  border-radius: 22px !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child::before {
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--dream-surface) 92%, transparent) 0 34%,
+    color-mix(in oklab, var(--dream-surface) 70%, transparent) 53%,
+    transparent 80%) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home > div:first-child > div:first-child > div:first-child::before {
+  background: linear-gradient(270deg,
+    color-mix(in oklab, var(--dream-surface) 92%, transparent) 0 34%,
+    color-mix(in oklab, var(--dream-surface) 70%, transparent) 53%,
+    transparent 80%) !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+  z-index: 3 !important;
+  padding: 58px 42px 150px !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child {
+  width: min(54%, 600px) !important;
+}
+
+/* Codex changes its internal wrappers regularly. The injector labels the real
+   home hero, copy and suggestion region so the poster composition continues
+   to use native controls even when those wrapper depths change. */
+html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero-frame {
+  flex: 0 0 clamp(510px, 51cqw, 620px) !important;
+  min-height: clamp(510px, 51cqw, 620px) !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero {
+  position: relative !important;
+  isolation: isolate;
+  width: calc(100% - 56px) !important;
+  max-width: 1180px !important;
+  height: clamp(390px, 38cqw, 480px) !important;
+  min-height: clamp(390px, 38cqw, 480px) !important;
+  flex: 0 1 auto !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 1px solid color-mix(in oklab, var(--dream-line) 78%, white) !important;
+  border-radius: 22px !important;
+  background-color: var(--dream-surface) !important;
+  background-image: var(--dream-art) !important;
+  background-position: var(--dream-art-position) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  box-shadow: var(--dream-shadow) !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero::before {
+  content: "" !important;
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--dream-surface) 94%, transparent) 0 38%,
+    color-mix(in oklab, var(--dream-surface) 76%, transparent) 58%,
+    transparent 84%) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home .dream-home-hero::before {
+  background: linear-gradient(270deg,
+    color-mix(in oklab, var(--dream-surface) 94%, transparent) 0 38%,
+    color-mix(in oklab, var(--dream-surface) 76%, transparent) 58%,
+    transparent 84%) !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero-content {
+  position: relative;
+  z-index: 3 !important;
+  box-sizing: border-box;
+  height: 100%;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 58px 42px 150px !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero-copy {
+  width: min(54%, 600px) !important;
+  align-items: flex-start !important;
+  gap: 0 !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home .dream-home-hero-content {
+  justify-content: flex-end !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home .dream-home-hero-copy {
+  align-items: flex-end !important;
+  text-align: right !important;
+}
+
+.dream-home-poster-copy {
+  position: absolute;
+  z-index: 4;
+  top: 24px;
+  left: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(54%, 560px);
+  color: var(--dream-text);
+  pointer-events: none;
+}
+
+.dream-home-poster-eyebrow {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--dream-text-muted);
+  font-size: 10px;
+  font-weight: 760;
+  letter-spacing: .13em;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 12px var(--dream-surface);
+  white-space: nowrap;
+}
+
+.dream-home-poster-badge {
+  flex: 0 1 auto;
+  overflow: hidden;
+  max-width: 170px;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in oklab, var(--dream-line) 72%, white);
+  border-radius: 999px;
+  color: var(--dream-text-muted);
+  background: color-mix(in oklab, var(--dream-surface-raised) 72%, transparent);
+  font-size: 9px;
+  font-weight: 720;
+  letter-spacing: .06em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home-poster-copy {
+  right: 40px;
+  left: auto;
+  flex-direction: row-reverse;
+}
+
+.dream-home [data-feature="game-source"].dream-home-title-overridden,
+.dream-home .dream-home-heading.dream-home-title-overridden {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+  text-shadow: none !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home [data-feature="game-source"].dream-home-title-overridden,
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home .dream-home-heading.dream-home-title-overridden {
+  align-items: flex-end !important;
+  text-align: right !important;
+}
+
+.dream-home-title-custom,
+.dream-home-title-subtitle {
+  display: block;
+  width: 100%;
+  color: var(--dream-text) !important;
+  pointer-events: none;
+  text-shadow: 0 1px 18px color-mix(in oklab, var(--dream-surface) 82%, transparent);
+}
+
+.dream-home-title-custom {
+  font-size: clamp(28px, 3.1cqw, 44px) !important;
+  font-weight: 760 !important;
+  letter-spacing: -.035em;
+  line-height: 1.18 !important;
+}
+
+.dream-home-title-subtitle {
+  margin-top: 11px;
+  color: var(--dream-text-muted) !important;
+  font-size: clamp(12px, 1.2cqw, 16px) !important;
+  font-weight: 600 !important;
+  letter-spacing: .02em;
+  line-height: 1.5 !important;
+}
+
+/* Keep Codex's project chooser real and clickable.  The surrounding native
+   sentence is visually replaced by the poster copy, while its button remains
+   a functional, separately styled control below the title. */
+.dream-home-title-with-project :is(button, a) {
+  order: 3;
+  display: inline-flex !important;
+  align-items: center !important;
+  align-self: flex-start !important;
+  width: fit-content !important;
+  max-width: 100%;
+  margin-top: 13px !important;
+  padding: 5px 10px !important;
+  border: 1px solid color-mix(in oklab, var(--dream-line) 72%, white) !important;
+  border-radius: 999px !important;
+  color: var(--dream-text-muted) !important;
+  background: color-mix(in oklab, var(--dream-surface-raised) 84%, transparent) !important;
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--dream-text) 8%, transparent) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.25 !important;
+  text-decoration: none !important;
+}
+
+.dream-home-title-with-project :is(button, a) * {
+  color: currentColor !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home-title-with-project :is(button, a) {
+  align-self: flex-end !important;
+}
+
+/* This is a crop of the user-selected wallpaper, not a simulated control or
+   a flattened Codex screenshot.  It is decorative only; real cards remain
+   above it and keep their pointer events. */
+.dream-home-poster-thumb {
+  position: absolute;
+  z-index: 4;
+  right: clamp(18px, 3.2cqw, 38px);
+  bottom: clamp(136px, 14cqw, 166px);
+  box-sizing: border-box;
+  width: clamp(86px, 10.5cqw, 126px);
+  aspect-ratio: .76;
+  margin: 0;
+  padding: 6px 6px 18px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--dream-line) 72%, white);
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--dream-surface-raised) 94%, white);
+  box-shadow: 0 14px 30px color-mix(in oklab, var(--dream-text) 20%, transparent);
+  pointer-events: none;
+  transform: rotate(4deg);
+}
+
+.dream-home-poster-thumb-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--dream-art-position);
+  pointer-events: none;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home-poster-thumb {
+  right: auto;
+  left: clamp(18px, 3.2cqw, 38px);
+  transform: rotate(-4deg);
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child > div:nth-child(2) {
+  position: absolute !important;
+  z-index: 5 !important;
+  top: auto !important;
+  right: 0 !important;
+  bottom: 22px !important;
+  left: 0 !important;
+  margin-top: 0 !important;
+  padding: 0 22px !important;
+  pointer-events: auto !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home .dream-home-suggestions-slot {
+  position: absolute !important;
+  z-index: 5 !important;
+  top: auto !important;
+  right: 0 !important;
+  bottom: 22px !important;
+  left: 0 !important;
+  margin-top: 0 !important;
+  padding: 0 22px !important;
+  pointer-events: auto !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) {
+  gap: 12px !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
+  min-height: 116px !important;
+  padding: 15px 14px !important;
+  border-color: color-mix(in oklab, var(--dream-line) 72%, white) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 12px 28px color-mix(in oklab, var(--dream-text) 10%, transparent) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-home-cards-soft .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
+  background: color-mix(in oklab, var(--dream-surface-raised) 94%, var(--dream-highlight)) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-home-cards-glass .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
+  background: color-mix(in oklab, var(--dream-surface-raised) 54%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(1.08) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-home-cards-solid .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
+  background: color-mix(in oklab, var(--dream-highlight) 88%, var(--dream-surface-raised)) !important;
+}
+
+html.codex-dream-skin.dream-home-poster .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button > span:first-child > span:first-child {
+  border-radius: 999px !important;
+  color: var(--dream-accent-ink) !important;
+  background: var(--dream-accent) !important;
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--dream-accent) 14%, transparent) !important;
 }
 
 html.codex-dream-skin .composer-surface-chrome {
@@ -511,6 +929,57 @@ html.codex-dream-skin .dream-home:has(.dream-home-utility) .composer-surface-chr
     inset 0 -1px var(--dream-immersive-line) !important;
 }
 
+/* Wide artwork normally turns the hero transparent for an immersive canvas.
+   Poster layout intentionally keeps one framed composition so its native cards
+   can live inside the visual without relying on a flattened screenshot. */
+html.codex-dream-skin.dream-home-poster.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child {
+  border: 1px solid color-mix(in oklab, var(--dream-line) 78%, white) !important;
+  border-radius: 22px !important;
+  background-color: var(--dream-surface) !important;
+  background-image: var(--dream-art) !important;
+  background-position: var(--dream-art-position) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  box-shadow: var(--dream-shadow) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child::before {
+  content: "" !important;
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--dream-surface) 94%, transparent) 0 38%,
+    color-mix(in oklab, var(--dream-surface) 76%, transparent) 58%,
+    transparent 84%) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-art-wide.dream-safe-right main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child::before {
+  background: linear-gradient(270deg,
+    color-mix(in oklab, var(--dream-surface) 94%, transparent) 0 38%,
+    color-mix(in oklab, var(--dream-surface) 76%, transparent) 58%,
+    transparent 84%) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-art-wide.dream-home-cards-soft main.main-surface.dream-home-shell
+  .dream-home .group\/home-suggestions button {
+  background: color-mix(in oklab, var(--dream-surface-raised) 94%, var(--dream-highlight)) !important;
+  box-shadow: 0 12px 28px color-mix(in oklab, var(--dream-text) 10%, transparent) !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-art-wide.dream-home-cards-glass main.main-surface.dream-home-shell
+  .dream-home .group\/home-suggestions button {
+  background: color-mix(in oklab, var(--dream-surface-raised) 54%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(1.08) !important;
+}
+
+html.codex-dream-skin.dream-home-poster.dream-art-wide.dream-home-cards-solid main.main-surface.dream-home-shell
+  .dream-home .group\/home-suggestions button {
+  background: color-mix(in oklab, var(--dream-highlight) 88%, var(--dream-surface-raised)) !important;
+  backdrop-filter: none !important;
+}
+
 /* Plugins, scheduled tasks and search routes ship opaque sticky wrappers.
    Clear only full-window or sticky route chrome, leaving functional cards and
    their hover states intact. */
@@ -583,14 +1052,99 @@ html.codex-dream-skin.dream-art-wide main.main-surface
     width: 62% !important;
   }
 
-  .dream-home [data-feature="game-source"] {
+  .dream-home :is([data-feature="game-source"], .dream-home-heading) {
     font-size: 22px !important;
   }
 
-  .dream-home .group\/home-suggestions button {
+  .dream-home-note {
+    right: 22px;
+    bottom: 18px;
+    max-width: 36%;
+  }
+
+  html.codex-dream-skin.dream-safe-right .dream-home-note {
+    right: auto;
+    left: 22px;
+  }
+
+  .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
     min-height: 104px !important;
     padding: 12px 10px !important;
     font-size: 12px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child {
+    flex-basis: 455px !important;
+    min-height: 455px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child {
+    height: 350px !important;
+    min-height: 350px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+    padding: 52px 26px 132px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero-frame {
+    flex-basis: 455px !important;
+    min-height: 455px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero {
+    height: 350px !important;
+    min-height: 350px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero-content {
+    padding: 52px 26px 132px !important;
+  }
+
+  .dream-home-poster-copy {
+    top: 20px;
+    left: 26px;
+  }
+
+  html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home-poster-copy {
+    right: 26px;
+    left: auto;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child > div:nth-child(2) {
+    bottom: 16px !important;
+    padding: 0 16px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-suggestions-slot {
+    bottom: 16px !important;
+    padding: 0 16px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) {
+    gap: 8px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
+    min-height: 94px !important;
+    padding: 10px !important;
+    border-radius: 14px !important;
+  }
+
+  .dream-home-title-custom {
+    font-size: 28px !important;
+  }
+
+  .dream-home-poster-thumb {
+    right: 20px;
+    bottom: 122px;
+    width: 88px;
+    padding: 5px 5px 14px;
+  }
+
+  html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home-poster-thumb {
+    right: auto;
+    left: 20px;
   }
 }
 
@@ -613,6 +1167,79 @@ html.codex-dream-skin.dream-art-wide main.main-surface
     width: min(88%, 440px) !important;
     align-items: center !important;
     text-align: center !important;
+  }
+
+  .dream-home-note {
+    display: none;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child {
+    flex-basis: 560px !important;
+    min-height: 560px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child {
+    height: 286px !important;
+    min-height: 286px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+    padding: 54px 20px 80px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero-frame {
+    flex-basis: 560px !important;
+    min-height: 560px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero {
+    height: 286px !important;
+    min-height: 286px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-hero-content {
+    padding: 54px 20px 80px !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home > div:first-child > div:first-child > div:first-child > div:nth-child(2) {
+    top: 100% !important;
+    bottom: auto !important;
+    margin-top: 12px !important;
+    padding: 0 !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home .dream-home-suggestions-slot {
+    top: 100% !important;
+    bottom: auto !important;
+    margin-top: 12px !important;
+    padding: 0 !important;
+  }
+
+  html.codex-dream-skin.dream-home-poster .dream-home :is(.group\/home-suggestions, .dream-home-suggestions-slot) button {
+    min-height: 88px !important;
+  }
+
+  .dream-home-poster-copy {
+    top: 18px;
+    left: 20px;
+    max-width: calc(100% - 40px);
+  }
+
+  html.codex-dream-skin.dream-home-poster.dream-safe-right .dream-home-poster-copy {
+    right: 20px;
+    left: auto;
+  }
+
+  .dream-home-title-custom {
+    font-size: 24px !important;
+  }
+
+  .dream-home-title-subtitle {
+    font-size: 11px !important;
+  }
+
+  .dream-home-poster-thumb {
+    display: none;
   }
 }
 
