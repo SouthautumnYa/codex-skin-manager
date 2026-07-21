@@ -2,6 +2,9 @@
   const STATE_KEY = "__CODEX_DREAM_SKIN_STATE__";
   const STYLE_ID = "codex-dream-skin-style";
   const CHROME_ID = "codex-dream-skin-chrome";
+  const HOME_NOTE_ID = "codex-dream-skin-home-note";
+  const HOME_POSTER_ID = "codex-dream-skin-home-poster";
+  const HOME_POSTER_THUMB_ID = "codex-dream-skin-home-poster-thumb";
   const ROOT_CLASSES = [
     "codex-dream-skin",
     "dream-theme-light",
@@ -18,6 +21,10 @@
     "dream-task-ambient",
     "dream-task-banner",
     "dream-task-off",
+    "dream-home-poster",
+    "dream-home-cards-soft",
+    "dream-home-cards-glass",
+    "dream-home-cards-solid",
   ];
   const ROOT_PROPERTIES = [
     "--dream-art",
@@ -25,10 +32,40 @@
     "--dream-focus-x",
     "--dream-focus-y",
     "--dream-accent",
+    "--dream-accent-alt",
     "--dream-accent-ink",
     "--dream-image-luma",
+    "--dream-canvas",
+    "--dream-surface",
+    "--dream-surface-raised",
+    "--dream-sidebar",
+    "--dream-text",
+    "--dream-text-muted",
+    "--dream-line",
+    "--dream-highlight",
+    "--dream-ambient-opacity",
   ];
+  const PALETTE_PROPERTIES = {
+    background: "--dream-canvas",
+    panel: "--dream-surface",
+    panelAlt: "--dream-surface-raised",
+    accent: "--dream-accent",
+    accentAlt: "--dream-accent-alt",
+    secondary: "--dream-sidebar",
+    highlight: "--dream-highlight",
+    text: "--dream-text",
+    muted: "--dream-text-muted",
+    line: "--dream-line",
+  };
   const HOME_UTILITY_CLASS = "dream-home-utility";
+  const HOME_LAYOUT_MARKERS = [
+    "dream-home-hero-frame",
+    "dream-home-hero",
+    "dream-home-hero-content",
+    "dream-home-hero-copy",
+    "dream-home-suggestions-slot",
+    "dream-home-heading",
+  ];
   const installToken = {};
   let samplingNativeShell = false;
   let observer = null;
@@ -41,6 +78,20 @@
       return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
     });
     return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2];
+  };
+  const parseHexColor = (candidate) => {
+    const match = /^#([\da-f]{6})$/i.exec(String(candidate || "").trim());
+    if (!match) return null;
+    return [
+      Number.parseInt(match[1].slice(0, 2), 16),
+      Number.parseInt(match[1].slice(2, 4), 16),
+      Number.parseInt(match[1].slice(4, 6), 16),
+    ];
+  };
+  const contrastRatio = (first, second) => {
+    const firstLuma = luminance(...first);
+    const secondLuma = luminance(...second);
+    return (Math.max(firstLuma, secondLuma) + .05) / (Math.min(firstLuma, secondLuma) + .05);
   };
   const defaultProfile = {
     appearance: "dark",
@@ -58,12 +109,20 @@
     const hasNumber = (candidate) =>
       (typeof candidate === "number" || (typeof candidate === "string" && candidate.trim() !== "")) &&
       Number.isFinite(Number(candidate));
-    const requestedAccent = typeof config?.palette?.accent === "string"
-      ? config.palette.accent.trim()
-      : "";
-    const safeAccent = /^(?:#[\da-f]{3,8}|(?:rgb|hsl|oklch|oklab)\([^;{}]{1,96}\))$/i.test(requestedAccent)
-      ? requestedAccent
-      : null;
+    const paletteSource = config.palette && typeof config.palette === "object" ? config.palette : {};
+    const safeColor = (candidate) => {
+      const text = typeof candidate === "string" ? candidate.trim() : "";
+      return /^(?:#[\da-f]{3,8}|(?:rgb|hsl|oklch|oklab)\([^;{}]{1,96}\))$/i.test(text)
+        ? text
+        : null;
+    };
+    const palette = Object.fromEntries(
+      Object.keys(PALETTE_PROPERTIES).map((key) => [key, safeColor(paletteSource[key])]),
+    );
+    const shortText = (candidate, maxLength) => {
+      const text = typeof candidate === "string" ? candidate.trim() : "";
+      return text && text.length <= maxLength && !/[\u0000-\u001f]/.test(text) ? text : "";
+    };
     const appearance = ["auto", "light", "dark"].includes(config.appearance)
       ? config.appearance
       : "auto";
@@ -73,6 +132,25 @@
     const taskMode = ["auto", "ambient", "banner", "off"].includes(art.taskMode)
       ? art.taskMode
       : "auto";
+    const content = {
+      brandSubtitle: shortText(config.brandSubtitle, 80),
+      tagline: shortText(config.tagline, 120),
+      statusText: shortText(config.statusText, 80),
+      quote: shortText(config.quote, 120),
+    };
+    const homeSource = config.home && typeof config.home === "object" && !Array.isArray(config.home)
+      ? config.home
+      : {};
+    const home = {
+      layout: homeSource.layout === "poster" ? "poster" : "classic",
+      title: shortText(homeSource.title, 80),
+      eyebrow: shortText(homeSource.eyebrow, 80) || content.brandSubtitle,
+      subtitle: shortText(homeSource.subtitle, 120) || content.tagline,
+      badge: shortText(homeSource.badge, 80) || content.statusText,
+      cardStyle: ["soft", "glass", "solid"].includes(homeSource.cardStyle)
+        ? homeSource.cardStyle
+        : "soft",
+    };
     const metadataRatio = Number(config?.artMetadata?.ratio);
     return {
       appearance,
@@ -80,7 +158,10 @@
       taskMode,
       focusX: hasNumber(art.focusX) ? clamp(art.focusX) : null,
       focusY: hasNumber(art.focusY) ? clamp(art.focusY) : null,
-      accent: safeAccent,
+      intensity: hasNumber(art.intensity) ? clamp(art.intensity) : null,
+      palette,
+      content,
+      home,
       initialAspect: Number.isFinite(metadataRatio) && metadataRatio > 0 ? metadataRatio : null,
     };
   };
@@ -106,7 +187,7 @@
   const existingStyle = document.getElementById(STYLE_ID);
   if (existingStyle) {
     existingStyle.textContent = cssText;
-    existingStyle.dataset.dreamVersion = "3";
+    existingStyle.dataset.dreamVersion = "6";
   }
 
   const analyzeArt = () => new Promise((resolve) => {
@@ -275,6 +356,99 @@
     return "light";
   };
 
+  const findHomeHeading = (home) => {
+    if (!home) return null;
+    const candidates = Array.from(home.querySelectorAll(
+      '[data-feature="game-source"], [data-testid="home-title"], h1, [role="heading"][aria-level="1"]',
+    ));
+    return candidates.find((candidate) => {
+      const text = String(candidate.textContent || "").trim();
+      return Boolean(text) && text.length <= 180 && !candidate.closest("aside, nav");
+    }) || null;
+  };
+
+  const findHomeSuggestions = (home) => {
+    if (!home) return null;
+    const candidates = Array.from(home.querySelectorAll(
+      '[data-testid="home-suggestions"], [data-feature="home-suggestions"], [class*="home-suggestions"]',
+    ));
+    return candidates.find((candidate) => candidate.querySelectorAll("button").length >= 2) || null;
+  };
+
+  const sharedAncestor = (first, second, boundary) => {
+    if (!first || !second || !boundary) return null;
+    let current = first;
+    while (current && current !== boundary) {
+      if (current.contains(second)) return current;
+      current = current.parentElement;
+    }
+    return null;
+  };
+
+  const directChildWithin = (ancestor, descendant) => {
+    if (!ancestor || !descendant || !ancestor.contains(descendant)) return null;
+    if (ancestor === descendant) return descendant;
+    let current = descendant;
+    while (current.parentElement && current.parentElement !== ancestor) current = current.parentElement;
+    return current.parentElement === ancestor ? current : null;
+  };
+
+  const resolveHomeLayout = (home) => {
+    const heading = findHomeHeading(home);
+    const suggestions = findHomeSuggestions(home);
+    const legacyHero = home?.firstElementChild?.firstElementChild?.firstElementChild || null;
+    let hero = legacyHero && [heading, suggestions].every((node) => !node || legacyHero.contains(node))
+      ? legacyHero
+      : null;
+    if (!hero && heading && suggestions) {
+      const shared = sharedAncestor(heading, suggestions, home);
+      if (shared && shared !== home) hero = shared;
+    }
+    if (!hero && legacyHero) hero = legacyHero;
+    return {
+      home,
+      frame: hero?.parentElement && hero.parentElement !== home ? hero.parentElement : null,
+      hero,
+      heading,
+      suggestions,
+      content: hero && heading ? directChildWithin(hero, heading) : null,
+      copy: hero && heading
+        ? directChildWithin(directChildWithin(hero, heading), heading)
+        : null,
+      suggestionsSlot: hero && suggestions ? directChildWithin(hero, suggestions) : null,
+    };
+  };
+
+  const findHomeLayout = () => {
+    let best = null;
+    for (const home of document.querySelectorAll('[role="main"]')) {
+      const layout = resolveHomeLayout(home);
+      const hasHomeIcon = Boolean(home.querySelector('[data-testid="home-icon"]'));
+      const hasHomeContent = Boolean(layout.heading && layout.suggestions);
+      if (!hasHomeIcon && !hasHomeContent) continue;
+      const score = (hasHomeIcon ? 6 : 0) + (layout.heading ? 2 : 0) + (layout.suggestions ? 3 : 0) + (layout.hero ? 1 : 0);
+      if (!best || score > best.score) best = { layout, score };
+    }
+    return best?.layout || null;
+  };
+
+  const syncHomeLayoutMarkers = (layout) => {
+    const markerTargets = [
+      ["dream-home-hero-frame", layout?.frame],
+      ["dream-home-hero", layout?.hero],
+      ["dream-home-hero-content", layout?.content],
+      ["dream-home-hero-copy", layout?.copy],
+      ["dream-home-suggestions-slot", layout?.suggestionsSlot],
+      ["dream-home-heading", layout?.heading],
+    ];
+    for (const [marker, target] of markerTargets) {
+      document.querySelectorAll(`.${marker}`).forEach((node) => {
+        if (node !== target) node.classList.remove(marker);
+      });
+      if (target && !target.classList.contains(marker)) target.classList.add(marker);
+    }
+  };
+
   const clearSkinDom = () => {
     const root = document.documentElement;
     root?.classList.remove(...ROOT_CLASSES);
@@ -283,6 +457,17 @@
     document.querySelectorAll(".dream-task").forEach((node) => node.classList.remove("dream-task"));
     document.querySelectorAll(".dream-home-shell").forEach((node) => node.classList.remove("dream-home-shell"));
     document.querySelectorAll(`.${HOME_UTILITY_CLASS}`).forEach((node) => node.classList.remove(HOME_UTILITY_CLASS));
+    for (const marker of HOME_LAYOUT_MARKERS) {
+      document.querySelectorAll(`.${marker}`).forEach((node) => node.classList.remove(marker));
+    }
+    document.querySelectorAll(".dream-home-title-overridden").forEach((node) => {
+      node.classList.remove("dream-home-title-overridden", "dream-home-title-with-project");
+      node.querySelectorAll(".dream-home-title-custom, .dream-home-title-subtitle").forEach((child) => child.remove());
+      delete node.dataset.dreamPosterOriginalTitle;
+    });
+    document.getElementById(HOME_NOTE_ID)?.remove();
+    document.getElementById(HOME_POSTER_ID)?.remove();
+    document.getElementById(HOME_POSTER_THUMB_ID)?.remove();
     document.getElementById(STYLE_ID)?.remove();
     document.getElementById(CHROME_ID)?.remove();
   };
@@ -290,15 +475,57 @@
   const applyProfile = (root) => {
     const focusX = config.focusX ?? profile.focusX;
     const focusY = config.focusY ?? profile.focusY;
-    const appearance = config.appearance === "auto" ? detectShellAppearance() : config.appearance;
+    const requestedAppearance = config.appearance === "auto" ? detectShellAppearance() : config.appearance;
+    const paletteSurface = parseHexColor(config.palette.panel) || parseHexColor(config.palette.background);
+    const paletteText = parseHexColor(config.palette.text);
+    const hasUnsafePaletteContrast = Boolean(paletteSurface && paletteText && contrastRatio(paletteSurface, paletteText) < 3.5);
+    // Older automatic palettes could mark a medium-light panel as dark and
+    // pair it with white text.  Ignore that incoherent surface set while
+    // retaining its extracted accents, so saved themes become readable again.
+    const palette = hasUnsafePaletteContrast
+      ? {
+        ...config.palette,
+        background: null,
+        panel: null,
+        panelAlt: null,
+        secondary: null,
+        highlight: null,
+        text: null,
+        muted: null,
+        line: null,
+      }
+      : config.palette;
+    const appearance = hasUnsafePaletteContrast
+      ? (paletteSurface && luminance(...paletteSurface) >= .32 ? "light" : "dark")
+      : requestedAppearance;
     const focus = focusX < .4 ? "left" : focusX > .6 ? "right" : "center";
-    const safeArea = config.safeArea === "auto" ? (profile.safeArea ||
-      (focus === "left" ? "right" : focus === "right" ? "left" : "center")) : config.safeArea;
+    // A manually selected focal point is a stronger signal than the low-detail
+    // heuristic from the downsampled image.  This keeps copy on the calm side
+    // of portraits/characters instead of placing it across the subject.
+    const automaticSafeArea = focus === "left" ? "right"
+      : focus === "right" ? "left"
+      : profile.safeArea || "center";
+    const safeArea = config.safeArea === "auto" ? automaticSafeArea : config.safeArea;
     const taskMode = config.taskMode === "auto"
       ? profile.aspect >= 2.25 ? "banner" : "ambient"
       : config.taskMode;
-    const accent = config.accent || `rgb(${profile.accent.join(" ")})`;
-    const accentInk = luminance(...profile.accent) > .42 ? "rgb(26 24 28)" : "rgb(250 248 251)";
+    for (const [key, property] of Object.entries(PALETTE_PROPERTIES)) {
+      if (palette[key]) root.style.setProperty(property, palette[key]);
+      else root.style.removeProperty(property);
+    }
+    if (config.intensity === null) root.style.removeProperty("--dream-ambient-opacity");
+    else root.style.setProperty("--dream-ambient-opacity", config.intensity.toFixed(3));
+
+    const accent = palette.accent || `rgb(${profile.accent.join(" ")})`;
+    const hexAccent = /^#([\da-f]{6})$/i.exec(palette.accent || "");
+    const accentChannels = hexAccent
+      ? [
+        Number.parseInt(hexAccent[1].slice(0, 2), 16),
+        Number.parseInt(hexAccent[1].slice(2, 4), 16),
+        Number.parseInt(hexAccent[1].slice(4, 6), 16),
+      ]
+      : profile.accent;
+    const accentInk = luminance(...accentChannels) > .42 ? "rgb(26 24 28)" : "rgb(250 248 251)";
     root.classList.toggle("dream-theme-light", appearance === "light");
     root.classList.toggle("dream-theme-dark", appearance === "dark");
     root.classList.toggle("dream-art-wide", profile.aspect >= 1.75);
@@ -312,13 +539,167 @@
     for (const value of ["ambient", "banner", "off"]) {
       root.classList.toggle(`dream-task-${value}`, taskMode === value);
     }
+    const isPoster = config.home.layout === "poster";
+    root.classList.toggle("dream-home-poster", isPoster);
+    for (const value of ["soft", "glass", "solid"]) {
+      root.classList.toggle(`dream-home-cards-${value}`, isPoster && config.home.cardStyle === value);
+    }
     root.style.setProperty("--dream-art", `url("${artUrl}")`);
     root.style.setProperty("--dream-art-position", `${Math.round(focusX * 100)}% ${Math.round(focusY * 100)}%`);
     root.style.setProperty("--dream-focus-x", String(focusX));
     root.style.setProperty("--dream-focus-y", String(focusY));
-    root.style.setProperty("--dream-accent", accent);
+    if (!palette.accent) root.style.setProperty("--dream-accent", accent);
     root.style.setProperty("--dream-accent-ink", accentInk);
     root.style.setProperty("--dream-image-luma", profile.luma.toFixed(3));
+  };
+
+  const syncHomeNote = (layout) => {
+    const hero = layout?.hero;
+    const content = config.content;
+    const hasCopy = content.brandSubtitle || content.statusText || content.quote || content.tagline;
+    if (!hero || !hasCopy || config.home.layout === "poster") {
+      document.getElementById(HOME_NOTE_ID)?.remove();
+      return;
+    }
+
+    let note = document.getElementById(HOME_NOTE_ID);
+    if (!note || note.parentElement !== hero) {
+      note?.remove();
+      note = document.createElement("div");
+      note.id = HOME_NOTE_ID;
+      note.className = "dream-home-note";
+      note.setAttribute("aria-hidden", "true");
+
+      const eyebrow = document.createElement("span");
+      eyebrow.className = "dream-home-note-eyebrow";
+      const quote = document.createElement("strong");
+      quote.className = "dream-home-note-quote";
+      const status = document.createElement("span");
+      status.className = "dream-home-note-status";
+      note.append(eyebrow, quote, status);
+      hero.appendChild(note);
+    }
+
+    const eyebrow = note.querySelector(".dream-home-note-eyebrow");
+    const quote = note.querySelector(".dream-home-note-quote");
+    const status = note.querySelector(".dream-home-note-status");
+    if (eyebrow) {
+      eyebrow.textContent = content.brandSubtitle;
+      eyebrow.hidden = !content.brandSubtitle;
+    }
+    if (quote) {
+      quote.textContent = content.quote || content.tagline;
+      quote.hidden = !(content.quote || content.tagline);
+    }
+    if (status) {
+      status.textContent = content.statusText;
+      status.hidden = !content.statusText;
+    }
+  };
+
+  const clearHomeTitleOverrides = () => {
+    document.querySelectorAll(".dream-home-title-overridden").forEach((node) => {
+      node.classList.remove("dream-home-title-overridden", "dream-home-title-with-project");
+      node.querySelectorAll(".dream-home-title-custom, .dream-home-title-subtitle").forEach((child) => child.remove());
+      delete node.dataset.dreamPosterOriginalTitle;
+    });
+  };
+
+  const syncHomePosterThumbnail = (hero, enabled) => {
+    let thumbnail = document.getElementById(HOME_POSTER_THUMB_ID);
+    if (!hero || !enabled) {
+      thumbnail?.remove();
+      return;
+    }
+
+    if (!thumbnail || thumbnail.parentElement !== hero) {
+      thumbnail?.remove();
+      thumbnail = document.createElement("figure");
+      thumbnail.id = HOME_POSTER_THUMB_ID;
+      thumbnail.className = "dream-home-poster-thumb";
+      thumbnail.setAttribute("aria-hidden", "true");
+
+      const image = document.createElement("img");
+      image.className = "dream-home-poster-thumb-image";
+      image.alt = "";
+      image.decoding = "async";
+      thumbnail.appendChild(image);
+      hero.appendChild(thumbnail);
+    }
+
+    const image = thumbnail.querySelector(".dream-home-poster-thumb-image");
+    if (image && image.dataset.dreamArtUrl !== artUrl) {
+      image.src = artUrl;
+      image.dataset.dreamArtUrl = artUrl;
+    }
+  };
+
+  const syncHomePoster = (layout) => {
+    const hero = layout?.hero;
+    const posterConfig = config.home;
+    if (!hero || posterConfig.layout !== "poster") {
+      document.getElementById(HOME_POSTER_ID)?.remove();
+      syncHomePosterThumbnail(null, false);
+      clearHomeTitleOverrides();
+      return;
+    }
+
+    let poster = document.getElementById(HOME_POSTER_ID);
+    if (!poster || poster.parentElement !== hero) {
+      poster?.remove();
+      poster = document.createElement("div");
+      poster.id = HOME_POSTER_ID;
+      poster.className = "dream-home-poster-copy";
+      poster.setAttribute("aria-hidden", "true");
+
+      const eyebrow = document.createElement("span");
+      eyebrow.className = "dream-home-poster-eyebrow";
+      const badge = document.createElement("span");
+      badge.className = "dream-home-poster-badge";
+      poster.append(eyebrow, badge);
+      hero.appendChild(poster);
+    }
+
+    const eyebrow = poster.querySelector(".dream-home-poster-eyebrow");
+    const badge = poster.querySelector(".dream-home-poster-badge");
+    if (eyebrow) {
+      eyebrow.textContent = posterConfig.eyebrow;
+      eyebrow.hidden = !posterConfig.eyebrow;
+    }
+    if (badge) {
+      badge.textContent = posterConfig.badge;
+      badge.hidden = !posterConfig.badge;
+    }
+    syncHomePosterThumbnail(hero, true);
+
+    const heading = layout?.heading;
+    if (!heading || heading.querySelector("input, textarea, select")) {
+      clearHomeTitleOverrides();
+      return;
+    }
+
+    if (!heading.dataset.dreamPosterOriginalTitle) {
+      heading.dataset.dreamPosterOriginalTitle = String(heading.textContent || "").trim();
+    }
+    heading.classList.add("dream-home-title-overridden");
+    heading.classList.toggle("dream-home-title-with-project", Boolean(heading.querySelector("button, a")));
+    let title = Array.from(heading.children).find((node) => node.classList.contains("dream-home-title-custom"));
+    let subtitle = Array.from(heading.children).find((node) => node.classList.contains("dream-home-title-subtitle"));
+    if (!title) {
+      title = document.createElement("span");
+      title.className = "dream-home-title-custom";
+      title.setAttribute("aria-hidden", "true");
+      heading.appendChild(title);
+    }
+    if (!subtitle) {
+      subtitle = document.createElement("span");
+      subtitle.className = "dream-home-title-subtitle";
+      subtitle.setAttribute("aria-hidden", "true");
+      heading.appendChild(subtitle);
+    }
+    title.textContent = posterConfig.title || heading.dataset.dreamPosterOriginalTitle || "";
+    subtitle.textContent = posterConfig.subtitle;
+    subtitle.hidden = !posterConfig.subtitle;
   };
 
   const ensure = () => {
@@ -342,22 +723,26 @@
       style.id = STYLE_ID;
       (document.head || root).appendChild(style);
     }
-    if (style.dataset.dreamVersion !== "3") {
+    if (style.dataset.dreamVersion !== "8") {
       style.textContent = cssText;
-      style.dataset.dreamVersion = "3";
+      style.dataset.dreamVersion = "8";
     }
 
-    const home = document.querySelector('[role="main"]:has([data-testid="home-icon"])');
+    const layout = findHomeLayout();
+    const home = layout?.home || null;
     for (const candidate of document.querySelectorAll('[role="main"]')) {
       candidate.classList.toggle("dream-home", candidate === home);
       candidate.classList.toggle("dream-task", candidate !== home);
     }
+    syncHomeLayoutMarkers(layout);
     const utilityBars = new Set(home ? home.querySelectorAll('[class*="_homeUtilityBar_"]') : []);
     for (const candidate of document.querySelectorAll(`.${HOME_UTILITY_CLASS}`)) {
       if (!utilityBars.has(candidate)) candidate.classList.remove(HOME_UTILITY_CLASS);
     }
     for (const candidate of utilityBars) candidate.classList.add(HOME_UTILITY_CLASS);
     shellMain.classList.toggle("dream-home-shell", Boolean(home));
+    syncHomeNote(layout);
+    syncHomePoster(layout);
 
     let chrome = document.getElementById(CHROME_ID);
     if (!chrome || chrome.parentElement !== document.body) {
@@ -403,7 +788,7 @@
   });
   const timer = setInterval(ensure, 5000);
   window[STATE_KEY] = {
-    ensure, cleanup, observer, timer, scheduler, artUrl, profile, config, installToken, version: "1.2.0",
+    ensure, cleanup, observer, timer, scheduler, artUrl, profile, config, installToken, version: "1.3.4",
   };
   ensure();
   analyzeArt().then((result) => {
@@ -413,5 +798,5 @@
     state.profile = result;
     ensure();
   });
-  return { installed: true, version: "1.2.0", adaptive: true };
+  return { installed: true, version: "1.3.4", adaptive: true };
 })(__DREAM_CSS_JSON__, __DREAM_ART_JSON__, __DREAM_THEME_JSON__)

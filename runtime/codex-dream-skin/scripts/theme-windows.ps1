@@ -338,11 +338,19 @@ function Save-DreamSkinCurrentTheme {
 function Get-DreamSkinSavedThemes {
   param(
     [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'),
-    [switch]$SkipImageMetadata
+    [switch]$SkipImageMetadata,
+    [switch]$ReadOnly
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
-  Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
-  Ensure-DreamSkinManagedDirectory -Path $paths.Saved -Root $paths.Root
+  if ($ReadOnly) {
+    if (-not (Test-Path -LiteralPath $paths.Root -PathType Container)) { return @() }
+    Assert-DreamSkinNoReparseComponents -Path $paths.Root
+    if (-not (Test-Path -LiteralPath $paths.Saved -PathType Container)) { return @() }
+    Assert-DreamSkinNoReparseComponents -Path $paths.Saved
+  } else {
+    Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
+    Ensure-DreamSkinManagedDirectory -Path $paths.Saved -Root $paths.Root
+  }
   if (-not (Test-Path -LiteralPath $paths.Saved -PathType Container)) { return @() }
   $themes = @()
   foreach ($directory in Get-ChildItem -LiteralPath $paths.Saved -Directory -ErrorAction SilentlyContinue) {

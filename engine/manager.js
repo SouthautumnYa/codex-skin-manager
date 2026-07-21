@@ -9,6 +9,7 @@ const MAX_PACKAGE_BYTES = 32 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 16 * 1024 * 1024;
 const MAX_THEME_JSON_BYTES = 64 * 1024;
 const STATUS_TIMEOUT_MS = 15000;
+const INSTALL_MARKER_NAME = "config.before-dream-skin.toml";
 
 function toRealResourcePath(value) {
   if (!value || typeof value !== "string") return value;
@@ -19,6 +20,10 @@ function toRealResourcePath(value) {
 
 function resolveRoot() {
   if (process.resourcesPath && process.versions?.electron) {
+    // electron-builder places runtime resources beside app.asar in production.
+    // Prefer that location first, then retain compatibility with older builds
+    // that used app.asar.unpacked.
+    if (fs.existsSync(path.join(process.resourcesPath, "runtime"))) return process.resourcesPath;
     const unpacked = path.join(process.resourcesPath, "app.asar.unpacked");
     if (fs.existsSync(path.join(unpacked, "runtime"))) return unpacked;
   }
@@ -28,7 +33,10 @@ function resolveRoot() {
 const ROOT = resolveRoot();
 const RUNTIME_ROOT = toRealResourcePath(path.join(ROOT, "runtime", "codex-dream-skin"));
 const SCRIPTS_ROOT = path.join(RUNTIME_ROOT, "scripts");
-const BUNDLED_THEME_ROOT = toRealResourcePath(path.join(ROOT, "themes", "yuexin-miao"));
+const BUNDLED_THEME_IDS = new Set(["yuexin-miao", "void-gothic"]);
+const BUNDLED_THEME_ROOTS = [...BUNDLED_THEME_IDS].map((id) =>
+  toRealResourcePath(path.join(ROOT, "themes", id)),
+);
 const STATE_ROOT = path.join(
   process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"),
   "CodexDreamSkin",
@@ -49,6 +57,17 @@ function assertFile(filePath, label) {
     throw new Error(`${label}不存在：${filePath}`);
   }
   return filePath;
+}
+
+// The runtime uses this marker to record a reversible initial installation.
+// Reading it locally avoids launching a full status probe (Codex, CDP and
+// theme enumeration) before every theme switch.
+function hasInstallMarker(stateRoot = STATE_ROOT) {
+  try {
+    return fs.statSync(path.join(stateRoot, INSTALL_MARKER_NAME)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function findPowerShell() {
@@ -175,11 +194,19 @@ async function api(command, values = {}, timeoutMs) {
   return parseApiResult(result.stdout);
 }
 
-async function ensureBundledTheme() {
-  const existing = path.join(STATE_ROOT, "themes", "yuexin-miao", "theme.json");
-  if (fs.existsSync(existing)) return;
+async function ensureBundledThemes() {
+  const missing = [...BUNDLED_THEME_IDS].filter((id) =>
+    !fs.existsSync(path.join(STATE_ROOT, "themes", id, "theme.json")),
+  );
+  if (!missing.length) return;
   if (!seedPromise) {
-    seedPromise = api("seed-theme", { SourceDirectory: BUNDLED_THEME_ROOT }).catch((error) => {
+    // manager-api serializes theme-store writes with a named mutex. Seed the
+    // built-ins in order so a fresh profile never races its own first launch.
+    seedPromise = (async () => {
+      for (const sourceDirectory of BUNDLED_THEME_ROOTS) {
+        await api("seed-theme", { SourceDirectory: sourceDirectory });
+      }
+    })().catch((error) => {
       seedPromise = null;
       throw error;
     });
@@ -188,14 +215,14 @@ async function ensureBundledTheme() {
 }
 
 async function listThemes() {
-  await ensureBundledTheme();
+  await ensureBundledThemes();
   const result = await api("list-themes");
   themeCache = Array.isArray(result.themes) ? result.themes : [];
   return themeCache;
 }
 
 async function getStatus() {
-  await ensureBundledTheme();
+  await ensureBundledThemes();
   // Status is informational and must never hold the UI hostage behind the
   // launch timeout used by mutating Dream Skin operations.
   const status = await api("status", {}, STATUS_TIMEOUT_MS);
@@ -204,15 +231,14 @@ async function getStatus() {
     ...status,
     themes: themeCache,
     runtimeRoot: RUNTIME_ROOT,
-    bundledThemeRoot: BUNDLED_THEME_ROOT,
+    bundledThemeRoots: BUNDLED_THEME_ROOTS,
   };
 }
 
 async function applyTheme(themeId, { restart = false } = {}) {
-  await ensureBundledTheme();
+  await ensureBundledThemes();
   const activeTheme = themeId ? await api("use-theme", { ThemeId: themeId }) : null;
-  const before = await api("status");
-  if (!before.installed) {
+  if (!hasInstallMarker()) {
     const installArgs = restart ? ["-RestartExisting"] : [];
     await runPowerShell("manager-install.ps1", installArgs, { timeoutMs: 120000 });
   }
@@ -228,8 +254,8 @@ async function applyTheme(themeId, { restart = false } = {}) {
 }
 
 async function setPaused(paused) {
-  await api("pause", { Paused: paused ? "true" : "false" });
-  return getStatus();
+  const result = await api("pause", { Paused: paused ? "true" : "false" });
+  return { ok: true, paused: Boolean(result?.paused ?? paused) };
 }
 
 async function restoreOfficial({ restart = true } = {}) {
@@ -258,45 +284,112 @@ function sanitizeThemeName(value) {
   return name;
 }
 
+function sanitizeText(value, fallback, maxLength, label) {
+  const text = String(value ?? "").trim();
+  if (!text) return fallback;
+  if (text.length > maxLength || /[\u0000-\u001f]/.test(text)) {
+    throw new Error(`${label}需为 1 到 ${maxLength} 个可见字符。`);
+  }
+  return text;
+}
+
+function sanitizeHexColor(value, fallback) {
+  const text = String(value ?? "").trim();
+  return /^#[0-9a-f]{6}$/i.test(text) ? text.toUpperCase() : fallback;
+}
+
+function clampUnit(value, fallback) {
+  if (value === null || value === undefined || value === "") return fallback;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(1, Math.max(0, number));
+}
+
 function sanitizeThemePayload(payload = {}) {
   const name = sanitizeThemeName(payload.name);
   const appearance = ["auto", "light", "dark"].includes(payload.appearance)
     ? payload.appearance
     : "auto";
-  const accent = /^#[0-9a-f]{6}$/i.test(String(payload.accent || ""))
-    ? String(payload.accent).toUpperCase()
-    : "#7D9344";
-  const focusX = Math.min(1, Math.max(0, Number(payload.focusX ?? 0.72)));
-  const focusY = Math.min(1, Math.max(0, Number(payload.focusY ?? 0.46)));
-  const safeArea = ["left", "right", "auto"].includes(payload.safeArea) ? payload.safeArea : "auto";
-  const taskMode = ["ambient", "quiet", "auto"].includes(payload.taskMode) ? payload.taskMode : "ambient";
+  const sourcePalette = payload.palette && typeof payload.palette === "object" ? payload.palette : {};
+  const sourceArt = payload.art && typeof payload.art === "object" ? payload.art : {};
+  const sourceHome = payload.home && typeof payload.home === "object" ? payload.home : {};
+  const palette = {
+    accent: sanitizeHexColor(payload.accent ?? sourcePalette.accent, "#7D9344"),
+  };
+  for (const key of [
+    "background",
+    "panel",
+    "panelAlt",
+    "accentAlt",
+    "secondary",
+    "highlight",
+    "text",
+    "muted",
+    "line",
+  ]) {
+    const color = sanitizeHexColor(payload[key] ?? sourcePalette[key], null);
+    if (color) palette[key] = color;
+  }
+  const focusX = clampUnit(payload.focusX ?? sourceArt.focusX, 0.72);
+  const focusY = clampUnit(payload.focusY ?? sourceArt.focusY, 0.46);
+  const safeArea = ["left", "right", "center", "none", "auto"].includes(payload.safeArea ?? sourceArt.safeArea)
+    ? payload.safeArea ?? sourceArt.safeArea
+    : "auto";
+  const taskMode = ["ambient", "banner", "off", "auto"].includes(payload.taskMode ?? sourceArt.taskMode)
+    ? payload.taskMode ?? sourceArt.taskMode
+    : "auto";
+  const intensity = clampUnit(payload.intensity ?? sourceArt.intensity, null);
+  const brandSubtitle = sanitizeText(payload.brandSubtitle, "YUEXIN MIAO", 80, "副标题");
+  const tagline = sanitizeText(payload.tagline, "今天也要可爱地完成任务。", 120, "欢迎语");
+  const statusText = sanitizeText(payload.statusText, "DREAM SKIN ONLINE", 80, "状态文案");
+  const quote = sanitizeText(payload.quote, "MAKE SOMETHING WONDERFUL", 120, "短句");
+  const homeLayout = ["classic", "poster"].includes(payload.homeLayout ?? sourceHome.layout)
+    ? payload.homeLayout ?? sourceHome.layout
+    : "classic";
+  const cardStyle = ["soft", "glass", "solid"].includes(payload.homeCardStyle ?? sourceHome.cardStyle)
+    ? payload.homeCardStyle ?? sourceHome.cardStyle
+    : "soft";
   return {
-    schemaVersion: 1,
+    schemaVersion: 3,
     id: "custom",
     name,
-    brandSubtitle: String(payload.brandSubtitle || "YUEXIN MIAO").trim().slice(0, 80),
-    tagline: String(payload.tagline || "今天也要可爱地完成任务。").trim().slice(0, 120),
-    projectPrefix: "选择项目 · ",
-    projectLabel: "选择项目",
-    statusText: String(payload.statusText || "DREAM SKIN ONLINE").trim().slice(0, 80),
-    quote: String(payload.quote || "MAKE SOMETHING WONDERFUL").trim().slice(0, 120),
+    brandSubtitle,
+    tagline,
+    projectPrefix: sanitizeText(payload.projectPrefix, "选择项目 · ", 80, "项目提示"),
+    projectLabel: sanitizeText(payload.projectLabel, "选择项目", 80, "项目标签"),
+    statusText,
+    quote,
     appearance,
-    palette: { accent },
-    art: { focusX, focusY, safeArea, taskMode },
+    palette,
+    art: { focusX, focusY, safeArea, taskMode, intensity },
+    home: {
+      layout: homeLayout,
+      title: sanitizeText(payload.homeTitle ?? sourceHome.title, "我们该构建什么？", 80, "海报标题"),
+      eyebrow: sanitizeText(payload.homeEyebrow ?? sourceHome.eyebrow, brandSubtitle, 80, "海报眉题"),
+      subtitle: sanitizeText(payload.homeSubtitle ?? sourceHome.subtitle, tagline, 120, "海报副标题"),
+      badge: sanitizeText(payload.homeBadge ?? sourceHome.badge, statusText, 80, "海报角标"),
+      cardStyle,
+    },
   };
 }
 
 async function createTheme(payload) {
   const imagePath = path.resolve(String(payload.imagePath || ""));
   assertFile(imagePath, "主题图片");
-  const theme = sanitizeThemePayload(payload);
-  const encoded = Buffer.from(JSON.stringify(theme), "utf8").toString("base64");
-  const result = await api("create-theme", {
+  const sanitizedTheme = sanitizeThemePayload(payload);
+  const encoded = Buffer.from(JSON.stringify(sanitizedTheme), "utf8").toString("base64");
+  const createdTheme = await api("create-theme", {
     ImagePath: imagePath,
-    Name: theme.name,
+    Name: sanitizedTheme.name,
     ThemeJsonBase64: encoded,
   }, 120000);
-  return { theme: result, status: await getStatus() };
+  if (createdTheme?.id) {
+    themeCache = [createdTheme, ...themeCache.filter((item) => item?.id !== createdTheme.id)];
+  }
+  // Creation has already completed the safe runtime write. The renderer will
+  // refresh its full view in the background instead of blocking on a duplicate
+  // status probe here.
+  return { theme: createdTheme };
 }
 
 function normalizeZipEntry(name) {
@@ -374,8 +467,13 @@ async function exportTheme(themeId, outputPath) {
 }
 
 async function deleteTheme(themeId) {
-  await api("delete-theme", { ThemeId: themeId });
-  return getStatus();
+  const result = await api("delete-theme", { ThemeId: themeId });
+  const deletedThemeId = String(result?.deleted || themeId);
+  themeCache = themeCache.filter((item) => item?.id !== deletedThemeId);
+  // The runtime holds its operation lock while it validates the target and
+  // deletes it. Return once that write is complete; a later UI refresh will
+  // collect the full status without holding the interaction overlay open.
+  return { ok: true, deletedThemeId };
 }
 
 async function renameTheme(themeId, name) {
@@ -417,5 +515,12 @@ module.exports = {
   deleteTheme: (themeId) => enqueue(() => deleteTheme(themeId)),
   resolveThemePreview: (themeId) => enqueue(() => resolveThemePreview(themeId)),
   getPaths,
-  __test: { normalizeZipEntry, sanitizeThemeName, sanitizeThemePayload, inspectThemePackage, toRealResourcePath },
+  __test: {
+    normalizeZipEntry,
+    sanitizeThemeName,
+    sanitizeThemePayload,
+    inspectThemePackage,
+    toRealResourcePath,
+    hasInstallMarker,
+  },
 };

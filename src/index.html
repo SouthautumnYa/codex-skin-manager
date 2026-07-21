@@ -81,7 +81,7 @@
           <div class="home-grid">
             <section class="preview-panel" aria-labelledby="previewTitle">
               <div class="preview-media">
-                <img id="activePreview" src="" alt="当前主题预览" />
+                <img id="activePreview" src="" alt="" />
                 <div class="preview-caption">
                   <span id="previewEyebrow">YUEXIN MIAO</span>
                   <h2 id="previewTitle">月薪喵</h2>
@@ -157,13 +157,99 @@
             </div>
 
             <div class="form-fields">
+              <section class="auto-palette-section wide" aria-labelledby="autoPaletteTitle">
+                <div class="auto-palette-copy">
+                  <span id="autoPaletteTitle"><i data-lucide="pipette"></i>图片自动取色</span>
+                  <small id="paletteAutoStatus">选择图片后会提取主色、辅助色与明暗外观，生成一套协调的完整色板。</small>
+                </div>
+                <div class="auto-palette-actions">
+                  <label class="palette-auto-toggle" for="autoPaletteEnabled">
+                    <span>自动取色</span>
+                    <span class="switch"><input id="autoPaletteEnabled" type="checkbox" checked /><span></span></span>
+                  </label>
+                  <button id="btnRefreshPalette" class="button" type="button" disabled>
+                    <i data-lucide="refresh-cw"></i><span>重新取色</span>
+                  </button>
+                </div>
+              </section>
+              <section class="style-presets wide" aria-labelledby="stylePresetTitle">
+                <div class="style-presets-head">
+                  <div>
+                    <span id="stylePresetTitle">风格模板</span>
+                    <small>一键填入色板、构图和装饰文案；背景图仍由你自己选择。</small>
+                  </div>
+                  <span class="style-presets-note">原创模板</span>
+                </div>
+                <div class="style-preset-grid" role="group" aria-label="选择主题风格模板">
+                  <button class="style-preset active" type="button" data-style-preset="garden" aria-pressed="true">
+                    <span class="style-preset-swatch garden"></span><strong>月下花园</strong><small>柔和自然</small>
+                  </button>
+                  <button class="style-preset" type="button" data-style-preset="void-gothic" aria-pressed="false">
+                    <span class="style-preset-swatch void-gothic"></span><strong>虚空哥特</strong><small>深黑 · 古铜金</small>
+                  </button>
+                  <button class="style-preset" type="button" data-style-preset="cyber" aria-pressed="false">
+                    <span class="style-preset-swatch cyber"></span><strong>赛博霓虹</strong><small>深色 · 冷青</small>
+                  </button>
+                  <button class="style-preset" type="button" data-style-preset="ocean" aria-pressed="false">
+                    <span class="style-preset-swatch ocean"></span><strong>深海纸感</strong><small>清透 · 靛蓝</small>
+                  </button>
+                  <button class="style-preset" type="button" data-style-preset="rose-poster" aria-pressed="false">
+                    <span class="style-preset-swatch rose-poster"></span><strong>玫瑰海报</strong><small>人物 · 柔粉卡片</small>
+                  </button>
+                </div>
+              </section>
+              <section class="home-layout-section wide" aria-labelledby="homeLayoutTitle">
+                <div class="home-layout-heading">
+                  <div>
+                    <span id="homeLayoutTitle">首页布局</span>
+                    <small id="homeLayoutDescription">保留当前简洁首页，只使用背景、安全区与原生建议卡。</small>
+                  </div>
+                  <span class="style-presets-note">可交互</span>
+                </div>
+                <fieldset class="field wide segmented-field">
+                  <legend>欢迎页样式</legend>
+                  <div class="segmented segmented-two">
+                    <label><input type="radio" name="homeLayout" value="classic" checked /><span>标准首页</span></label>
+                    <label><input type="radio" name="homeLayout" value="poster" /><span>海报首页</span></label>
+                  </div>
+                </fieldset>
+                <div id="homePosterControls" class="home-poster-controls" hidden>
+                  <p class="home-poster-hint">海报模式将把 Codex 原生标题与四张建议卡放进横幅；不会用截图覆盖真正的按钮或输入框。</p>
+                  <div class="home-poster-copy-grid">
+                    <label class="field">
+                      <span>海报标题</span>
+                      <input id="homePosterTitle" maxlength="80" value="我们该构建什么？" />
+                    </label>
+                    <label class="field">
+                      <span>顶部眉题</span>
+                      <input id="homePosterEyebrow" maxlength="80" value="专属定制首页皮肤" />
+                    </label>
+                    <label class="field wide">
+                      <span>标题副句</span>
+                      <input id="homePosterSubtitle" maxlength="120" value="与灵感一起，用灵感创造无限可能。" />
+                    </label>
+                    <label class="field">
+                      <span>海报角标</span>
+                      <input id="homePosterBadge" maxlength="80" value="CODEX APP 限定版" />
+                    </label>
+                    <fieldset class="field segmented-field">
+                      <legend>建议卡质感</legend>
+                      <div class="segmented">
+                        <label><input type="radio" name="homeCardStyle" value="soft" checked /><span>柔粉</span></label>
+                        <label><input type="radio" name="homeCardStyle" value="glass" /><span>玻璃</span></label>
+                        <label><input type="radio" name="homeCardStyle" value="solid" /><span>纯色</span></label>
+                      </div>
+                    </fieldset>
+                  </div>
+                </div>
+              </section>
               <label class="field wide">
                 <span>主题名称</span>
                 <input id="themeName" name="name" maxlength="80" value="我的月薪喵" required />
               </label>
               <label class="field wide">
                 <span>欢迎语</span>
-                <input id="themeTagline" name="tagline" maxlength="120" value="今天也要可爱地完成任务。" />
+                <input id="themeTagline" name="tagline" maxlength="120" value="让安静的月光陪你完成今天的工作。" />
               </label>
               <fieldset class="field wide segmented-field">
                 <legend>外观模式</legend>
@@ -185,10 +271,77 @@
                 <span>垂直焦点 <output id="focusYValue">46%</output></span>
                 <input id="focusY" type="range" min="0" max="100" value="46" />
               </label>
+
+              <details class="theme-advanced wide" open>
+                <summary>
+                  <span><i data-lucide="sliders-horizontal"></i>高级自定义</span>
+                  <small>色板、构图和装饰文案</small>
+                </summary>
+                <div class="advanced-fields">
+                  <fieldset class="field wide segmented-field">
+                    <legend>内容安全区</legend>
+                    <div class="segmented segmented-five">
+                      <label><input type="radio" name="safeArea" value="auto" checked /><span>自动</span></label>
+                      <label><input type="radio" name="safeArea" value="left" /><span>左侧</span></label>
+                      <label><input type="radio" name="safeArea" value="right" /><span>右侧</span></label>
+                      <label><input type="radio" name="safeArea" value="center" /><span>居中</span></label>
+                      <label><input type="radio" name="safeArea" value="none" /><span>关闭</span></label>
+                    </div>
+                  </fieldset>
+                  <fieldset class="field wide segmented-field">
+                    <legend>任务页壁纸</legend>
+                    <div class="segmented segmented-four">
+                      <label><input type="radio" name="taskMode" value="auto" checked /><span>自动</span></label>
+                      <label><input type="radio" name="taskMode" value="ambient" /><span>环境</span></label>
+                      <label><input type="radio" name="taskMode" value="banner" /><span>横幅</span></label>
+                      <label><input type="radio" name="taskMode" value="off" /><span>关闭</span></label>
+                    </div>
+                  </fieldset>
+                  <label class="field range-field wide">
+                    <span>壁纸强度 <output id="themeIntensityValue">18%</output></span>
+                    <input id="themeIntensity" type="range" min="0" max="60" value="18" />
+                  </label>
+                  <div class="theme-copy-grid wide">
+                    <label class="field">
+                      <span>品牌副标题</span>
+                      <input id="themeSubtitle" maxlength="80" value="MOONLIT GARDEN" />
+                    </label>
+                    <label class="field">
+                      <span>状态标签</span>
+                      <input id="themeStatusText" maxlength="80" value="GARDEN SKIN ONLINE" />
+                    </label>
+                    <label class="field wide">
+                      <span>首页短句</span>
+                      <input id="themeQuote" maxlength="120" value="MAKE SOMETHING WONDERFUL" />
+                    </label>
+                  </div>
+                  <section class="palette-section wide" aria-labelledby="paletteTitle">
+                    <div class="palette-heading">
+                      <div>
+                        <span id="paletteTitle">完整色板</span>
+                        <small>自定义后会覆盖模板颜色，并在导出的主题包中保留。</small>
+                      </div>
+                      <i data-lucide="pipette"></i>
+                    </div>
+                    <div class="palette-grid">
+                      <label class="field color-field palette-color"><span class="color-label"><b>画布背景</b><output data-color-output="themeBackground">#F3F1E9</output></span><input id="themeBackground" type="color" value="#f3f1e9" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>主面板</b><output data-color-output="themePanel">#FEFDF9</output></span><input id="themePanel" type="color" value="#fefdf9" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>亮面板</b><output data-color-output="themePanelAlt">#FFFFFF</output></span><input id="themePanelAlt" type="color" value="#ffffff" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>次级色</b><output data-color-output="themeSecondary">#E9EFE4</output></span><input id="themeSecondary" type="color" value="#e9efe4" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>辅助强调</b><output data-color-output="themeAccentAlt">#9AAF5B</output></span><input id="themeAccentAlt" type="color" value="#9aaf5b" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>高光叠色</b><output data-color-output="themeHighlight">#F4F0E7</output></span><input id="themeHighlight" type="color" value="#f4f0e7" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>主文字</b><output data-color-output="themeText">#26301F</output></span><input id="themeText" type="color" value="#26301f" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>次文字</b><output data-color-output="themeMuted">#6D7468</output></span><input id="themeMuted" type="color" value="#6d7468" /></label>
+                      <label class="field color-field palette-color"><span class="color-label"><b>边框线</b><output data-color-output="themeLine">#D8DDD2</output></span><input id="themeLine" type="color" value="#d8ddd2" /></label>
+                    </div>
+                  </section>
+                  <p class="theme-rights-note"><i data-lucide="shield-check"></i>请选择原创、已获授权或可再分发的无界面背景图；海报模式会组合真实 Codex 控件，不会把 UI 截图当作壁纸。主题包只保存图片与配置，不包含脚本。</p>
+                </div>
+              </details>
             </div>
 
             <div class="form-footer">
-              <span id="themeFormState">图片、名称与外观参数</span>
+              <span id="themeFormState">图片、色板、构图与首页版式</span>
               <button class="button primary" type="submit">
                 <i data-lucide="wand-sparkles"></i><span>生成并应用</span>
               </button>
@@ -200,8 +353,8 @@
           <div class="settings-list">
             <div class="setting-row">
               <div class="setting-icon"><i data-lucide="power"></i></div>
-              <div class="setting-copy"><strong>登录后驻留托盘</strong><span>自动启动管理器</span></div>
-              <label class="switch" aria-label="登录后驻留托盘">
+              <div class="setting-copy"><strong>开机自启动</strong><span>登录 Windows 后自动启动 Codex，并注入当前皮肤</span></div>
+              <label class="switch" aria-label="开机自启动">
                 <input id="autoStartToggle" type="checkbox" />
                 <span></span>
               </label>

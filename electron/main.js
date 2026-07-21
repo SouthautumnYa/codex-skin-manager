@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const {
   app,
   BrowserWindow,
@@ -13,6 +14,20 @@ const {
   Notification,
 } = require("electron");
 const manager = require("../engine/manager");
+const { createSkinGuardian } = require("./skin-guardian");
+const { analyzeNativeImagePalette } = require("./image-palette");
+const {
+  LOGIN_ITEM_ARGS,
+  STARTUP_SHORTCUT_NAME,
+  LEGACY_STARTUP_SHORTCUT_NAME,
+  resolveLoginItemPath,
+  isStartupShortcutForApp,
+  isLegacyDreamSkinStartupShortcut,
+  isLegacyDreamSkinRegistryLoginItem,
+} = require("./login-item");
+
+const LEGACY_LOGIN_ITEM_NAME = "cn.yuexinmiao.codexskinmanager";
+const LEGACY_LOGIN_ITEM_REGISTRY_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -28,9 +43,18 @@ let mainWindow = null;
 let tray = null;
 let quitting = false;
 let trayNoticeShown = false;
+let skinGuardian = null;
+let trayRefreshTimer = null;
+let pendingTrayStatus = null;
 
 function qaScreenshotPath() {
   const prefix = "--qa-screenshot=";
+  const argument = process.argv.find((item) => item.startsWith(prefix));
+  return argument ? path.resolve(argument.slice(prefix.length)) : null;
+}
+
+function qaReportPath() {
+  const prefix = "--qa-report=";
   const argument = process.argv.find((item) => item.startsWith(prefix));
   return argument ? path.resolve(argument.slice(prefix.length)) : null;
 }
@@ -39,6 +63,18 @@ function qaView() {
   const prefix = "--qa-view=";
   const value = process.argv.find((item) => item.startsWith(prefix))?.slice(prefix.length);
   return ["home", "themes", "create", "settings"].includes(value) ? value : "home";
+}
+
+function qaScrollPosition() {
+  const prefix = "--qa-scroll=";
+  const value = process.argv.find((item) => item.startsWith(prefix))?.slice(prefix.length);
+  return ["top", "bottom"].includes(value) ? value : "top";
+}
+
+function qaWaitMs() {
+  const prefix = "--qa-wait-ms=";
+  const value = Number.parseInt(process.argv.find((item) => item.startsWith(prefix))?.slice(prefix.length) || "0", 10);
+  return Number.isFinite(value) ? Math.min(Math.max(value, 0), 15000) : 0;
 }
 
 function appIconPath() {
@@ -110,6 +146,20 @@ function createWindow() {
         await mainWindow.webContents.executeJavaScript(`document.querySelector('[data-view="${view}"]')?.click()`);
         await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => setTimeout(resolve, 500))`);
       }
+      if (qaScrollPosition() === "bottom") {
+        await mainWindow.webContents.executeJavaScript(`(() => {
+          const page = [...document.querySelectorAll('.page')].find((node) => node.classList.contains('active'));
+          if (page) page.scrollTop = page.scrollHeight;
+        })()`);
+        await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+      }
+      if (qaWaitMs() > 0) {
+        await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => setTimeout(resolve, ${qaWaitMs()}))`);
+      }
+      const qaLoginItem = {
+        target: loginItemPath(),
+        portableWrapper: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
+      };
       const metrics = await mainWindow.webContents.executeJavaScript(`(() => {
         const visible = [...document.querySelectorAll('.page')].find((node) => node.classList.contains('active'));
         const controls = [...document.querySelectorAll('button')].filter((button) => {
@@ -120,12 +170,23 @@ function createWindow() {
         return {
           viewport: { width: innerWidth, height: innerHeight },
           body: { scrollWidth: document.body.scrollWidth, scrollHeight: document.body.scrollHeight },
+          loginItem: ${JSON.stringify(qaLoginItem)},
           activePage: visible?.dataset.page || null,
+          page: visible ? {
+            clientHeight: visible.clientHeight,
+            scrollHeight: visible.scrollHeight,
+            scrollTop: visible.scrollTop,
+            overflowY: getComputedStyle(visible).overflowY,
+            scrollable: visible.scrollHeight > visible.clientHeight + 1,
+            atBottom: visible.scrollHeight - visible.clientHeight - visible.scrollTop <= 2,
+          } : null,
           missingImages: [...document.images].filter((img) => img.getAttribute('src') && (!img.complete || img.naturalWidth === 0)).map((img) => img.src),
           clippedButtons: controls.filter((button) => {
             const rect = button.getBoundingClientRect();
             const compactControl = button.classList.contains('icon-button');
-            return (compactControl && (rect.width < 32 || rect.height < 32)) || rect.right > innerWidth || rect.bottom > innerHeight;
+            const page = button.closest('.page');
+            const pageScrolls = page && page.scrollHeight > page.clientHeight + 1;
+            return (compactControl && (rect.width < 32 || rect.height < 32)) || rect.right > innerWidth || (!pageScrolls && rect.bottom > innerHeight);
           }).map((button) => button.id || button.title || button.textContent.trim()),
           text: document.body.innerText.slice(0, 1200)
         };
@@ -133,13 +194,22 @@ function createWindow() {
       fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
       const image = await mainWindow.webContents.capturePage();
       fs.writeFileSync(screenshotPath, image.toPNG());
-      console.log(`__YMSM_QA__${JSON.stringify({ screenshotPath, metrics })}`);
+      const qaResult = { screenshotPath, metrics };
+      const reportPath = qaReportPath();
+      if (reportPath) {
+        fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+        fs.writeFileSync(reportPath, JSON.stringify(qaResult, null, 2), "utf8");
+      }
+      console.log(`__YMSM_QA__${JSON.stringify(qaResult)}`);
     } catch (error) {
       console.error(error);
       process.exitCode = 1;
     } finally {
       quitting = true;
-      app.quit();
+      skinGuardian?.stop();
+      // The capture has already been written. Do not leave an isolated QA
+      // process alive because its tray or diagnostics still own the event loop.
+      app.exit(process.exitCode || 0);
     }
   });
   mainWindow.on("close", (event) => {
@@ -162,6 +232,140 @@ function notify(title, body) {
   new Notification({ title, body, icon: appIconPath() }).show();
 }
 
+function loginItemPath() {
+  return resolveLoginItemPath({
+    portableExecutableFile: process.env.PORTABLE_EXECUTABLE_FILE,
+    executablePath: app.getPath("exe"),
+  });
+}
+
+function startupShortcutPath() {
+  return path.join(app.getPath("appData"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", STARTUP_SHORTCUT_NAME);
+}
+
+function legacyStartupShortcutPath() {
+  return path.join(app.getPath("appData"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", LEGACY_STARTUP_SHORTCUT_NAME);
+}
+
+function getAutoStartState() {
+  const shortcutPath = startupShortcutPath();
+  if (!fs.existsSync(shortcutPath)) return false;
+  try {
+    return isStartupShortcutForApp(shell.readShortcutLink(shortcutPath), loginItemPath());
+  } catch (error) {
+    console.warn("Unable to read the Windows startup shortcut:", error);
+    return false;
+  }
+}
+
+function removeLegacyLoginItem() {
+  try {
+    const query = execFileSync("reg.exe", ["query", LEGACY_LOGIN_ITEM_REGISTRY_KEY, "/v", LEGACY_LOGIN_ITEM_NAME], {
+      encoding: "utf8",
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    if (!isLegacyDreamSkinRegistryLoginItem(query)) return false;
+    execFileSync("reg.exe", ["delete", LEGACY_LOGIN_ITEM_REGISTRY_KEY, "/v", LEGACY_LOGIN_ITEM_NAME, "/f"], {
+      encoding: "utf8",
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return true;
+  } catch (error) {
+    // A missing legacy value is the normal case on fresh installs.
+    if (error?.status !== 1) console.warn("Unable to remove the legacy registry login item:", error);
+    return false;
+  }
+}
+
+function removeLegacyStartupShortcut() {
+  const shortcutPath = legacyStartupShortcutPath();
+  if (!fs.existsSync(shortcutPath)) return false;
+  try {
+    if (isLegacyDreamSkinStartupShortcut(shell.readShortcutLink(shortcutPath))) {
+      fs.rmSync(shortcutPath, { force: true });
+      return true;
+    }
+  } catch (error) {
+    console.warn("Unable to remove the legacy startup shortcut:", error);
+  }
+  return false;
+}
+
+function setAutoStart(enabled) {
+  const shortcutPath = startupShortcutPath();
+  if (enabled) {
+    fs.mkdirSync(path.dirname(shortcutPath), { recursive: true });
+    const written = shell.writeShortcutLink(shortcutPath, fs.existsSync(shortcutPath) ? "replace" : "create", {
+      target: loginItemPath(),
+      cwd: path.dirname(loginItemPath()),
+      args: LOGIN_ITEM_ARGS.join(" "),
+      description: "登录 Windows 后启动月薪喵 Codex 皮肤管家，并恢复当前皮肤",
+    });
+    if (!written || !getAutoStartState()) {
+      throw new Error("未能写入 Windows 启动快捷方式，请检查启动文件夹权限。");
+    }
+  } else {
+    fs.rmSync(shortcutPath, { force: true });
+  }
+  removeLegacyLoginItem();
+  removeLegacyStartupShortcut();
+  return { autoStart: getAutoStartState(), startupShortcutPath: shortcutPath, loginItemPath: loginItemPath() };
+}
+
+function migrateLegacyAutoStart() {
+  // These are independent legacy entry points. Do not short-circuit here: a
+  // machine can retain both the old Run value and the old Startup shortcut.
+  const removedLegacyLoginItem = removeLegacyLoginItem();
+  const removedLegacyStartupShortcut = removeLegacyStartupShortcut();
+  const hadLegacyAutoStart = removedLegacyLoginItem || removedLegacyStartupShortcut;
+  if (!hadLegacyAutoStart || !app.isPackaged || getAutoStartState()) return;
+  try {
+    setAutoStart(true);
+  } catch (error) {
+    console.warn("Unable to migrate the legacy Windows startup setting:", error);
+  }
+}
+
+function startSkinGuardian() {
+  if (skinGuardian) return;
+  skinGuardian = createSkinGuardian({
+    getStatus: () => manager.getStatus(),
+    reapply: (themeId, options) => manager.applyTheme(themeId, options),
+    onRecovered: ({ activeTheme, launchedAtLogin }) => {
+      scheduleTrayRefresh({ activeTheme, paused: false, running: true });
+      if (launchedAtLogin) {
+        notify("月薪喵皮肤管家", `已启动 Codex 并自动恢复“${activeTheme.name || "当前主题"}”。`);
+      }
+    },
+    onManualCodexDetected: () => {
+      notify("Codex 已按普通方式启动", "为避免打断当前会话，皮肤管家不会自动重启它。下次请从“启动并应用”或开机自启动进入带皮肤的 Codex。");
+    },
+    onError: (error) => {
+      console.warn("Skin guardian will retry after a background check failed:", error);
+    },
+  });
+  skinGuardian.start({ launchAtLogin: process.argv.includes("--tray") });
+}
+
+function scheduleTrayRefresh(status = null) {
+  if (!tray) return;
+  // A successful apply already has enough verified information for the tray.
+  // Coalesce delayed updates so they do not race the renderer's background
+  // refresh with another expensive full status probe.
+  if (status) pendingTrayStatus = status;
+  if (trayRefreshTimer) return;
+  trayRefreshTimer = setTimeout(() => {
+    trayRefreshTimer = null;
+    const statusSnapshot = pendingTrayStatus;
+    pendingTrayStatus = null;
+    void rebuildTrayMenu(statusSnapshot).catch((error) => {
+      console.warn("Unable to refresh the tray state:", error);
+    });
+  }, 0);
+}
+
 async function confirmApplyIfNeeded() {
   const status = await manager.getStatus();
   const needsRestart = status.codexRunning && (!status.sessionVerified || !status.installed);
@@ -182,12 +386,7 @@ async function confirmApplyIfNeeded() {
 async function applyFromUi(themeId) {
   if (!(await confirmApplyIfNeeded())) return { canceled: true };
   const result = await manager.applyTheme(themeId, { restart: true });
-  // The renderer must be released as soon as the verified theme launch
-  // completes.  Refreshing the tray has no bearing on that result and can take
-  // several seconds because it performs another local status probe.
-  void rebuildTrayMenu().catch((error) => {
-    console.warn("Unable to refresh the tray state after applying a theme:", error);
-  });
+  scheduleTrayRefresh({ activeTheme: result.activeTheme, paused: false, running: true });
   return result;
 }
 
@@ -207,7 +406,7 @@ async function restoreFromUi() {
     if (result.response !== 0) return { canceled: true };
   }
   const restored = await manager.restoreOfficial({ restart: true });
-  await rebuildTrayMenu();
+  scheduleTrayRefresh();
   return restored;
 }
 
@@ -218,16 +417,18 @@ async function trayAction(action, successMessage) {
   } catch (error) {
     notify("操作失败", error.message || String(error));
   } finally {
-    await rebuildTrayMenu();
+    scheduleTrayRefresh();
   }
 }
 
-async function rebuildTrayMenu() {
+async function rebuildTrayMenu(statusSnapshot = null) {
   if (!tray) return;
-  let status = null;
-  try {
-    status = await manager.getStatus();
-  } catch {}
+  let status = statusSnapshot;
+  if (!status) {
+    try {
+      status = await manager.getStatus();
+    } catch {}
+  }
   const themeName = status?.activeTheme?.name || "月薪喵";
   const stateLabel = status?.paused
     ? "已暂停"
@@ -266,7 +467,7 @@ function createTray() {
   tray = new Tray(icon);
   tray.setToolTip("月薪喵 Codex 皮肤管家");
   tray.on("double-click", showWindow);
-  rebuildTrayMenu();
+  scheduleTrayRefresh();
 }
 
 function registerThemeProtocol() {
@@ -309,9 +510,10 @@ function handle(channel, callback) {
 function registerIpc() {
   handle("manager:status", async () => ({
     ...(await manager.getStatus()),
-    autoStart: app.getLoginItemSettings().openAtLogin,
+    autoStart: getAutoStartState(),
     appVersion: app.getVersion(),
     packaged: app.isPackaged,
+    portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
   }));
   handle("manager:apply", (_event, themeId) => applyFromUi(themeId));
   handle("manager:pause", (_event, paused) => manager.setPaused(Boolean(paused)));
@@ -330,6 +532,25 @@ function registerIpc() {
     return result.canceled || !result.filePaths.length
       ? { canceled: true }
       : { path: result.filePaths[0], name: path.basename(result.filePaths[0]) };
+  });
+  handle("manager:analyze-image-palette", (_event, filePath) => {
+    const rawPath = String(filePath || "").trim();
+    if (!rawPath) throw new Error("请先选择背景图。");
+    const imagePath = path.resolve(rawPath);
+    const extension = path.extname(imagePath).toLowerCase();
+    if (!new Set([".png", ".jpg", ".jpeg", ".webp"]).has(extension)) {
+      throw new Error("仅支持 PNG、JPG、JPEG 或 WebP 图片。");
+    }
+    let stat;
+    try {
+      stat = fs.statSync(imagePath);
+    } catch {
+      throw new Error("图片不存在或无法读取。");
+    }
+    if (!stat.isFile()) throw new Error("请选择有效的图片文件。");
+    const image = nativeImage.createFromPath(imagePath);
+    if (image.isEmpty()) throw new Error("无法读取该图片的像素数据。");
+    return analyzeNativeImagePalette(image);
   });
   handle("manager:create-theme", (_event, payload) => manager.createTheme(payload || {}));
   handle("manager:rename-theme", (_event, themeId, name) => manager.renameTheme(themeId, name));
@@ -379,15 +600,10 @@ function registerIpc() {
     return { ok: true };
   });
   handle("manager:set-auto-start", async (_event, enabled) => {
-    app.setLoginItemSettings({
-      openAtLogin: Boolean(enabled),
-      path: app.getPath("exe"),
-      args: ["--tray"],
-    });
-    return { autoStart: app.getLoginItemSettings().openAtLogin };
+    return setAutoStart(Boolean(enabled));
   });
   handle("manager:open-source", async () => {
-    await shell.openExternal("https://github.com/ZhjGo/codex-skin-manager");
+    await shell.openExternal("https://github.com/SouthautumnYa/codex-skin-manager");
     return { ok: true };
   });
 }
@@ -395,14 +611,17 @@ function registerIpc() {
 app.on("second-instance", () => showWindow());
 app.on("before-quit", () => {
   quitting = true;
+  skinGuardian?.stop();
 });
 
 app.whenReady().then(async () => {
   app.setAppUserModelId("cn.yuexinmiao.codexskinmanager");
+  migrateLegacyAutoStart();
   registerThemeProtocol();
   registerIpc();
   createWindow();
   createTray();
+  startSkinGuardian();
 });
 
 app.on("activate", showWindow);

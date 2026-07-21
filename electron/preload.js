@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("yuexinAPI", {
   restore: () => ipcRenderer.invoke("manager:restore"),
   verify: () => ipcRenderer.invoke("manager:verify"),
   chooseImage: () => ipcRenderer.invoke("manager:choose-image"),
+  analyzeImagePalette: (filePath) => ipcRenderer.invoke("manager:analyze-image-palette", filePath),
   createTheme: (payload) => ipcRenderer.invoke("manager:create-theme", payload),
   importTheme: () => ipcRenderer.invoke("manager:import-theme"),
   exportTheme: (themeId, themeName) => ipcRenderer.invoke("manager:export-theme", themeId, themeName),

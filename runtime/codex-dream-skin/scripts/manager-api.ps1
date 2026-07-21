@@ -37,13 +37,19 @@ function ConvertTo-ManagerThemeId {
   return $id
 }
 
+function Test-ManagerBundledThemeId {
+  param([Parameter(Mandatory = $true)][string]$ThemeId)
+  return $ThemeId -ceq 'yuexin-miao' -or $ThemeId -ceq 'void-gothic'
+}
+
 function Get-ManagerThemeRecord {
   param(
     [Parameter(Mandatory = $true)][string]$Directory,
     [bool]$Active = $false,
-    [bool]$Protected = $false
+    [bool]$Protected = $false,
+    [switch]$SkipImageMetadata
   )
-  $loaded = Read-DreamSkinTheme -ThemeDirectory $Directory
+  $loaded = Read-DreamSkinTheme -ThemeDirectory $Directory -SkipImageMetadata:$SkipImageMetadata
   return [pscustomobject]@{
     id = "$($loaded.Theme.id)"
     name = if ($loaded.Theme.name) { "$($loaded.Theme.name)" } else { Split-Path -Leaf $Directory }
@@ -59,23 +65,36 @@ function Get-ManagerThemeRecord {
 }
 
 function Get-ManagerThemeRecords {
-  param([Parameter(Mandatory = $true)][object]$Paths)
+  param(
+    [Parameter(Mandatory = $true)][object]$Paths,
+    [switch]$ReadOnly,
+    [switch]$SkipImageMetadata
+  )
   $active = $null
-  try { $active = Read-DreamSkinTheme -ThemeDirectory $Paths.Active } catch {}
+  try { $active = Read-DreamSkinTheme -ThemeDirectory $Paths.Active -SkipImageMetadata:$SkipImageMetadata } catch {}
   $records = @()
-  foreach ($saved in @(Get-DreamSkinSavedThemes -StateRoot $StateRoot)) {
+  foreach ($saved in @(Get-DreamSkinSavedThemes -StateRoot $StateRoot -ReadOnly:$ReadOnly -SkipImageMetadata:$SkipImageMetadata)) {
     try {
       $isActive = $null -ne $active -and "$($active.Theme.id)" -ceq "$($saved.Id)"
       $records += Get-ManagerThemeRecord -Directory $saved.Path -Active $isActive `
-        -Protected:("$($saved.Id)" -ceq 'yuexin-miao')
+        -Protected:(Test-ManagerBundledThemeId -ThemeId "$($saved.Id)") -SkipImageMetadata:$SkipImageMetadata
     } catch {}
   }
   return @($records)
 }
 
-$operationLock = Enter-DreamSkinOperationLock
+$readOnlyCommand = $Command -in @('status', 'list-themes')
+$operationLock = $null
 try {
-  $paths = Initialize-DreamSkinThemeStore -SkillRoot $SkillRoot -StateRoot $StateRoot
+  if ($readOnlyCommand) {
+    # Status must not contend with an active apply/install/restore operation.
+    # It only reads atomically-written theme state and may return a partial
+    # snapshot while the writer completes.
+    $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
+  } else {
+    $operationLock = Enter-DreamSkinOperationLock
+    $paths = Initialize-DreamSkinThemeStore -SkillRoot $SkillRoot -StateRoot $StateRoot
+  }
 
   switch ($Command) {
     'status' {
@@ -93,10 +112,10 @@ try {
         try { $verified = $null -ne (Get-DreamSkinVerifiedCdpIdentity -Port $port -Codex $codex) } catch {}
       }
       $active = $null
-      try { $active = Get-ManagerThemeRecord -Directory $paths.Active -Active $true } catch {}
+      try { $active = Get-ManagerThemeRecord -Directory $paths.Active -Active $true -SkipImageMetadata } catch {}
       $node = $null
       try { $node = Get-DreamSkinNodeRuntime } catch {}
-      $themes = @(Get-ManagerThemeRecords -Paths $paths)
+      $themes = @(Get-ManagerThemeRecords -Paths $paths -ReadOnly -SkipImageMetadata)
       Write-ManagerJson ([pscustomobject]@{
         installed = Test-Path -LiteralPath (Join-Path $StateRoot 'config.before-dream-skin.toml') -PathType Leaf
         codexInstalled = $null -ne $codex
@@ -118,7 +137,7 @@ try {
       })
     }
     'list-themes' {
-      Write-ManagerJson ([pscustomobject]@{ themes = @(Get-ManagerThemeRecords -Paths $paths) })
+      Write-ManagerJson ([pscustomobject]@{ themes = @(Get-ManagerThemeRecords -Paths $paths -ReadOnly -SkipImageMetadata) })
     }
     'seed-theme' {
       if (-not $SourceDirectory) { throw 'Source theme directory is required.' }
@@ -142,7 +161,7 @@ try {
           Remove-Item -LiteralPath $temporary -Recurse -Force -ErrorAction SilentlyContinue
         }
       }
-      Write-ManagerJson (Get-ManagerThemeRecord -Directory $destination -Protected:($id -ceq 'yuexin-miao'))
+      Write-ManagerJson (Get-ManagerThemeRecord -Directory $destination -Protected:(Test-ManagerBundledThemeId -ThemeId $id))
     }
     'use-theme' {
       if (-not $ThemeId) { throw 'Theme id is required.' }
@@ -151,7 +170,7 @@ try {
       $null = Use-DreamSkinSavedTheme -ThemeDirectory $match.Path -StateRoot $StateRoot
       Set-DreamSkinPaused -Paused $false -StateRoot $StateRoot | Out-Null
       Write-ManagerJson (Get-ManagerThemeRecord -Directory $paths.Active -Active $true `
-        -Protected:($ThemeId -ceq 'yuexin-miao'))
+        -Protected:(Test-ManagerBundledThemeId -ThemeId $ThemeId))
     }
     'create-theme' {
       if (-not $ImagePath -or -not $Name -or -not $ThemeJsonBase64) {
@@ -186,11 +205,12 @@ try {
         $active.Theme.name = $trimmedName
         Write-DreamSkinTheme -ThemeDirectory $paths.Active -Theme $active.Theme
       }
-      Write-ManagerJson (Get-ManagerThemeRecord -Directory $saved.Directory -Active:$isActive -Protected:($ThemeId -ceq 'yuexin-miao'))
+      Write-ManagerJson (Get-ManagerThemeRecord -Directory $saved.Directory -Active:$isActive `
+        -Protected:(Test-ManagerBundledThemeId -ThemeId $ThemeId))
     }
     'delete-theme' {
       if (-not $ThemeId) { throw 'Theme id is required.' }
-      if ($ThemeId -ceq 'yuexin-miao') { throw 'The built-in 月薪喵 theme cannot be deleted.' }
+      if (Test-ManagerBundledThemeId -ThemeId $ThemeId) { throw 'Built-in themes cannot be deleted.' }
       $active = Read-DreamSkinTheme -ThemeDirectory $paths.Active
       if ("$($active.Theme.id)" -ceq $ThemeId) { throw 'Switch to another theme before deleting the active theme.' }
       $match = @(Get-DreamSkinSavedThemes -StateRoot $StateRoot) | Where-Object { "$($_.Id)" -ceq $ThemeId } | Select-Object -First 1
@@ -208,5 +228,5 @@ try {
     }
   }
 } finally {
-  Exit-DreamSkinOperationLock -Mutex $operationLock
+  if ($null -ne $operationLock) { Exit-DreamSkinOperationLock -Mutex $operationLock }
 }

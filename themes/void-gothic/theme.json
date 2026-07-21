@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "id": "void-gothic",
+  "name": "虚空哥特",
+  "brandSubtitle": "VOID GOTHIC",
+  "tagline": "深黑与古铜金，为沉浸创作留出安静空间。",
+  "projectPrefix": "选择项目 · ",
+  "projectLabel": "选择项目",
+  "statusText": "VOID THEME ONLINE",
+  "quote": "BUILD IN THE QUIET",
+  "image": "background.png",
+  "appearance": "dark",
+  "palette": {
+    "background": "#0D0D0E",
+    "panel": "#171513",
+    "panelAlt": "#211D18",
+    "accent": "#C8A55A",
+    "accentAlt": "#E3C27A",
+    "secondary": "#15120F",
+    "highlight": "#241B16",
+    "text": "#F3EAD7",
+    "muted": "#B5A386",
+    "line": "#6D5938"
+  },
+  "art": {
+    "focusX": 0.72,
+    "focusY": 0.48,
+    "safeArea": "left",
+    "taskMode": "banner",
+    "intensity": 0.3
+  },
+  "artwork": {
+    "origin": "Original project artwork generated for 月薪喵 Codex 皮肤管家",
+    "containsPeople": false,
+    "containsText": false
+  }
+}
